@@ -204,6 +204,31 @@ def run(dest: Path) -> None:
             assert updater.backup_path(target).exists()
         return f"telepítve {version} ({rel.channel}), előző verzió mentve"
 
+    def component_update(key: str) -> str:
+        """Valós letöltés + SHA-256 + kibontás + próba + csere egy ideiglenes bin mappában, majd visszaállítás."""
+        rel = updater.fetch_component(key)
+        files = updater.COMPONENTS[key].files
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in files:
+                shutil.copy2(bin_tool(name.split(".")[0]), folder / name)
+            old = updater._run_version(folder / files[0], key)
+            version = updater.install_component(rel, folder, old)
+            assert updater.has_backup(key, folder), "nincs előző verzió mentve"
+            assert updater.component_backup_version(key, folder) == old
+            restored = updater.restore_component(key, folder)
+            assert restored == old, (restored, old)
+            assert sorted(p.name for p in folder.iterdir() if not p.name.endswith((".bak", ".version"))) == sorted(files)
+        return f"{old} → {version} ({rel.tag}, {rel.size / 1e6:.0f} MB), visszaállítva: {restored}"
+
+    @check("Deno frissítés: valós letöltés + SHA-256 + próba + csere + visszaállítás (ideiglenes mappába)")
+    def _():
+        return component_update("deno")
+
+    @check("FFmpeg frissítés: valós letöltés + SHA-256 + próbavideó + csere + visszaállítás (ideiglenes mappába)")
+    def _():
+        return component_update("ffmpeg")
+
 
 def _run_catch(task):
     try:

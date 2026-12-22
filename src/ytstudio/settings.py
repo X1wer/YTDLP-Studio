@@ -130,6 +130,8 @@ class Settings:
     rate_limit: str = ""            # pl. "5M"; üres = korlátlan
     cookies_browser: str = ""
     ytdlp_channel: str = "stable"
+    auto_update_check: bool = True  # hetente egyszer, induláskor: újabb összetevő keresése (csak szól)
+    last_update_check: str = ""     # az utolsó sikeres keresés napja (ISO-dátum)
     auto_analyze_paste: bool = True
     open_folder_when_done: bool = False
     window_geometry: str = ""

@@ -1,5 +1,34 @@
 # Változásnapló
 
+## 0.5.0 – 2026-12-22
+
+- **Az FFmpeg és a Deno is frissíthető a programból**, nem csak a yt-dlp. Az *Eszközök és
+  frissítés* ablakban egy gomb (**Frissítések keresése**) mindhárom összetevőt megnézi, soronként
+  mutatja a telepített és az elérhető verziót és a letöltés méretét; a **Frissítés** gomb mindet
+  egyszerre, sorban frissíti (yt-dlp, Deno, FFmpeg). A yt-dlp Stable/Nightly csatornája megmaradt.
+- Biztonság, mint eddig a yt-dlp-nél: csak a hivatalos GitHub-kiadásokból (yt-dlp, denoland/deno,
+  FFmpeg-Builds – korábban BtbN – napi `win64-gpl` buildje, ugyanaz, ami a csomagban van), a
+  GitHub és a kiadás saját ellenőrzőösszegével (SHA-256; ha mindkettő van, egyezniük kell). Csere
+  előtt próba: az új FFmpeg készít egy egy másodperces H.264/AAC próbavideót és egy MP3-at, az
+  ffprobe visszaolvassa őket; az új Deno lefuttat egy kis programot. Az `ffmpeg.exe` és az
+  `ffprobe.exe` mindig együtt cserélődik. Ha bármi nem sikerül, a régi változat marad.
+- Az előző változat megmarad (`.bak`), és a sor melletti **Előző verzió** gombbal visszaállítható
+  (az FFmpegé kb. 350 MB). Frissítés előtt a program ellenőrzi a szabad helyet; frissítés közben
+  az ablak nem zárható be, és futó letöltés közben nem frissít.
+- **Heti frissítéskeresés:** induláskor, legfeljebb hetente egyszer, a háttérben megnézi, van-e
+  újabb összetevő; ha igen, a főablak tetején szól (**Megnézem** / **Később**). Magától soha nem
+  telepít. Hálózati hiba esetén csendben a következő indításkor próbálja újra. Az *Eszközök és
+  frissítés* ablakban kikapcsolható.
+- A „YouTube-ellenőrzés sikertelen” és a hiányzó FFmpeg hibaüzenete az összetevők frissítésére
+  utal; a hibasáv gombja (**Összetevők frissítése**) meg is nyitja a keresést.
+- **Az FFmpeg pontos forrása a kiadás mellett.** A build rögzíti, pontosan melyik FFmpeg-build
+  kerül a csomagba (FFmpeg-Builds napi kiadás, az FFmpeg és a build receptjének commitja), és
+  minden kiadás oldalára feltöltjük az FFmpeg forrását a build commitjánál, valamint a build teljes
+  receptjét (benne minden beépített könyvtár tárolójával és commitjával). A csomagban a
+  `licenses\FFmpeg-SOURCE.txt` írja le, mi hol van (magyarul és angolul).
+- A bejelölt választógomb (pl. a yt-dlp csatornája) most kör alakú, ponttal; eddig lekerekített
+  négyzetnek látszott. Letiltva is látszik, melyik van kiválasztva.
+
 ## 0.4.0 – 2026-12-22
 
 - **Állítható méret (betűk és gombok).** A Beállításokban a *Méret (betűk és gombok)* választóval

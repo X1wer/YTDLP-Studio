@@ -13,14 +13,16 @@ Mindegyik változatlan formában, a hivatalos kiadásból kerül a csomagba.
    kiadási oldalán olvashatók.
 
 2. FFmpeg és FFprobe (bin\ffmpeg.exe, bin\ffprobe.exe)
-   https://ffmpeg.org/  –  Windows-build: https://github.com/BtbN/FFmpeg-Builds
+   https://ffmpeg.org/  –  Windows-build: https://github.com/FFmpeg-Builds/FFmpeg-Builds
+   (korábban BtbN/FFmpeg-Builds)
    Licenc: GNU GPL v3 (a „win64-gpl” build GPL-es összetevőket is tartalmaz,
    pl. x264, x265) – gpl-3.0.txt, valamint a terjesztő eredeti licencfájlja:
    ffmpeg-distribution-LICENSE.txt.
-   Forráskód: az FFmpeg forrása a https://ffmpeg.org/download.html oldalon, a
-   build-szkriptek és a pontos konfiguráció a BtbN/FFmpeg-Builds tárolóban
-   érhetők el (a pontos kiadási címke a VERSIONS.txt fájlban). Az FFmpeg külön
-   futtatható programként fut; a YTDLP Studio nem linkeli.
+   Forráskód: a pontos forrás (az FFmpeg forrása a build commitjánál és a build
+   teljes receptje, benne minden beépített könyvtár tárolójával és commitjával)
+   a YTDLP Studio kiadási oldalán, a csomag mellett tölthető le; a fájlok nevét,
+   SHA-256-ját és a pontos commitokat az FFmpeg-SOURCE.txt sorolja fel. Az
+   FFmpeg külön futtatható programként fut; a YTDLP Studio nem linkeli.
 
 3. Deno (bin\deno.exe) – JavaScript-futtató a YouTube-ellenőrzésekhez
    https://github.com/denoland/deno
@@ -47,5 +49,6 @@ Csak a buildhez (a csomagban nincs): Pillow (MIT-CMU, pillow-MIT-CMU.txt) az
 ikon előállításához.
 
 A program nem tartalmaz reklámot, követőkódot vagy telemetriát; hálózati kérést
-csak a felhasználó által megadott linkekhez, az előnézeti képekhez és – kérésre –
-a GitHub kiadási oldalaihoz küld.
+csak a felhasználó által megadott linkekhez, az előnézeti képekhez és a GitHub
+kiadási oldalaihoz küld – ez utóbbit kérésre, valamint a heti frissítéskereséskor
+(induláskor, legfeljebb hetente egyszer; kikapcsolható).

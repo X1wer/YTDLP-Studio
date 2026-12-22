@@ -20,9 +20,6 @@ CATALOG = {
         "language and automatic (speech-recognition) subtitles can be downloaded.",
     "A YouTube ellenőrzést kér": "YouTube is asking for verification",
     "A YouTube ideiglenesen korlátoz": "YouTube is temporarily limiting requests",
-    "A YouTube lejátszóellenőrzését nem sikerült megoldani. Frissítsd a yt-dlp-t az Eszközök menüben; ha nem segít, ellenőrizd, hogy a bin\\deno.exe megvan-e.":
-        "YouTube's player check could not be solved. Update yt-dlp under Tools; if that does not help, make sure "
-        "bin\\deno.exe is present.",
     "A YouTube nem adja ki a fordított feliratot": "YouTube does not provide the translated subtitle",
     "A YouTube nem engedte letölteni a feliratot (429 – túl sok kérés).":
         "YouTube did not allow the subtitle to be downloaded (429 – too many requests).",
@@ -40,9 +37,6 @@ CATALOG = {
         "downloaders, it simply rejects the request (which is why nothing appears in the browser). It usually "
         "clears by itself within minutes to hours; until then the app pauses the download queue and then "
         "retries. If it persists, update yt-dlp (Tools menu).",
-    "A YouTube és más oldalak gyakran változnak; ha a letöltés hibát ad, először frissítsd a yt-dlp-t. A program csak a hivatalos GitHub-kiadást telepíti, SHA-256 ellenőrzés után, és megtartja az előző verziót.":
-        "YouTube and other sites change often; if downloads fail, update yt-dlp first. The app installs only the "
-        "official GitHub release after SHA-256 verification and keeps the previous version.",
     "A YouTube „túl sok kérés” választ adott. Ez általában néhány perc–óra alatt magától megszűnik; a program addig vár, majd újrapróbálja.":
         "YouTube responded with “too many requests”. This usually clears by itself within minutes to hours; the "
         "app waits until then and retries.",
@@ -98,8 +92,6 @@ CATALOG = {
         "The download address does not point to the official yt-dlp release page.",
     "A letöltési sor folytatódik.": "The download queue resumes.",
     "A letöltött fájl mérete gyanúsan nagy; megszakítva.": "The downloaded file is suspiciously large; aborted.",
-    "A letöltött yt-dlp SHA-256 ellenőrzése sikertelen; a régi verzió marad.":
-        "SHA-256 verification of the downloaded yt-dlp failed; the old version is kept.",
     "A link nem tartalmazhat szóközt vagy sortörést.": "The link must not contain spaces or line breaks.",
     "A link túl hosszú.": "The link is too long.",
     "A lista üres.": "The list is empty.",
@@ -116,8 +108,6 @@ CATALOG = {
     "A perc és a másodperc értéke 60-nál kisebb legyen.": "Minutes and seconds must be less than 60.",
     "A preferált nyelveken nincs felirat. A nyelveket a Beállításokban adhatod meg.":
         "There are no subtitles in your preferred languages. You can set the languages in Settings.",
-    "A program mappájából hiányzik a bin\\ffmpeg.exe. Csomagold ki újra a teljes portable ZIP-et.":
-        "bin\\ffmpeg.exe is missing from the app folder. Extract the full portable ZIP again.",
     "A program mappájából hiányzik a bin\\{name}.exe. Csomagold ki újra a teljes portable ZIP-et, vagy forrásból futtatva tedd a bin mappába.":
         "bin\\{name}.exe is missing from the app folder. Extract the full portable ZIP again, or when running from "
         "source, put it in the bin folder.",
@@ -141,8 +131,6 @@ CATALOG = {
         "The service's server reported an error. Try again later.",
     "A tartalom másolásvédelemmel (DRM) rendelkezik, ezért a program nem tölti le.":
         "The content is copy-protected (DRM), so the app does not download it.",
-    "A telepített yt-dlp ({current}) naprakész a(z) {channel} csatornán.":
-        "The installed yt-dlp ({current}) is up to date on the {channel} channel.",
     "A teljes lejátszási lista betöltése": "Load the whole playlist",
     "A teljes videó letöltődik, majd a program helyben vágja ki a részletet. Lassabb, de minden oldalon működik.":
         "The whole video is downloaded, then the app cuts the clip locally. Slower, but works on every site.",
@@ -201,7 +189,6 @@ CATALOG = {
     "Az időpont csak számokat és kettőspontot tartalmazhat.": "The time may contain only digits and colons.",
     "Az időpont nem lehet negatív vagy érvénytelen.": "The time cannot be negative or invalid.",
     "Az összes látható videó kijelölése": "Select all visible videos",
-    "Az új yt-dlp nem indul el megfelelően.": "The new yt-dlp does not start correctly.",
     "Azonnal elindul, a sorban várakozókat megelőzve (Ctrl+Enter)": "Starts immediately, ahead of queued items (Ctrl+Enter)",
     "Azonnal vagy a letöltési sorba téve – akár csak egy részletet.":
         "Right away or via the download queue – even just a clip.",
@@ -239,7 +226,6 @@ CATALOG = {
     "Csak felirat módban nincs médialetöltés.": "There is no media download in subtitles-only mode.",
     "Csak hang": "Audio only",
     "Csak kijelöltek": "Selected only",
-    "Csatorna:": "Channel:",
     "Csatorna: a „Videók” fül betöltése.": "Channel: loading the “Videos” tab.",
     "DRM-védett tartalom": "DRM-protected content",
     "Deno (JavaScript-futtató)": "Deno (JavaScript runtime)",
@@ -256,13 +242,10 @@ CATALOG = {
     "Eltávolítás": "Remove",
     "Eltávolítás a listából": "Remove from the list",
     "Eltávolítás a sorból": "Remove from the queue",
-    "Elérhető: yt-dlp {tag} ({date}, {channel}). Telepített: {current}.":
-        "Available: yt-dlp {tag} ({date}, {channel}). Installed: {current}.",
     "Előnézet": "Preview",
     "Előnézet indítása (alacsony felbontású változat).": "Starting preview (low-resolution version).",
     "Előnézet lejátszása": "Play preview",
     "Előnézeti hiba: ": "Preview error: ",
-    "Előző verzió visszaállítása": "Restore previous version",
     "Ennek a videónak egy hangsávja van, ez kerül a letöltésbe.": "This video has one audio track; that one will be downloaded.",
     "Ennél a tartalomnál a vágás nem érhető el (ismeretlen hossz vagy élő adás).":
         "Trimming is not available for this content (unknown length or live stream).",
@@ -302,7 +285,6 @@ CATALOG = {
     "Fordítás": "Translation",
     "Formátum": "Format",
     "Frissítés": "Update",
-    "Frissítés keresése": "Check for updates",
     "Frissítés kész: {version}": "Update complete: {version}",
     "Frissítési hiba: ": "Update error: ",
     "Fájl javítása": "Repairing file",
@@ -341,7 +323,6 @@ CATALOG = {
     "Keresés…": "Search…",
     "Kezdés": "Start",
     "Kezdőpont ide": "Set start here",
-    "Kiadás lekérdezése a GitHubról…": "Checking the release on GitHub…",
     "Kilépés": "Quit",
     "Konténer átalakítása": "Remuxing container",
     "Korhatáros vagy bejelentkezést igénylő videókhoz a kiválasztott böngésző sütijeit olvassa (a program nem tárolja őket). Firefox ajánlott.":
@@ -436,8 +417,6 @@ CATALOG = {
         "Nothing selected: the original (default) audio track goes into the video.",
     "Nincs kijelölés: az eredeti (alapértelmezett) hangsáv töltődik le.":
         "Nothing selected: the original (default) audio track will be downloaded.",
-    "Nincs korábbi yt-dlp-verzió elmentve.": "No previous yt-dlp version is saved.",
-    "Nincs visszaállítható korábbi yt-dlp-verzió.": "There is no previous yt-dlp version to restore.",
     "Nincs írási jogosultság": "No write permission",
     "Nyelv keresése…": "Search language…",
     "Nyelvek a lista videóihoz": "Languages for the playlist videos",
@@ -477,8 +456,6 @@ CATALOG = {
     "Tallózás…": "Browse…",
     "Technikai részletek": "Technical details",
     "Technikai részletek megnyitása…": "Open technical details…",
-    "Telepítve: ": "Installed: ",
-    "Telepítés": "Install",
     "Teljes letöltés, utána vágás (megbízható)": "Full download, then cut (reliable)",
     "Tipp: a linket az ablakra húzva is beillesztheted. Csak olyan tartalmat tölts le, amelyhez jogod van.":
         "Tip: you can also drag the link onto the window. Only download content you have the right to.",
@@ -504,8 +481,6 @@ CATALOG = {
     "Videóadatok lekérése…": "Fetching video details…",
     "Videókodek": "Video codec",
     "Világos": "Light",
-    "Visszaállítod a(z) {version} yt-dlp-verziót?": "Restore yt-dlp version {version}?",
-    "Visszaállítva: ": "Restored: ",
     "Visszaállítva: {version}": "Restored: {version}",
     "Visszaállítás": "Restore",
     "VÁRATLAN HIBA:": "UNEXPECTED ERROR:",
@@ -551,8 +526,6 @@ CATALOG = {
     "szünetel": "paused",
     "várakozik": "waiting",
     "vége": "end",
-    "yt-dlp frissítése": "Update yt-dlp",
-    "yt-dlp {tag} letöltése és ellenőrzése…": "Downloading and verifying yt-dlp {tag}…",
     "{app} frissítése": "{app} updates",
     "{checked} kijelölve / {total}": "{checked} selected / {total}",
     "{n} E megtekintés": "{n}K views",
@@ -585,7 +558,6 @@ CATALOG = {
     "Érvénytelen videóminőség.": "Invalid video quality.",
     "Összefűzés": "Concatenating",
     "Összetevők": "Components",
-    "Összetevők verziói, yt-dlp frissítése": "Component versions, update yt-dlp",
     "Új verzió keresése": "Check for a new version",
     "Új verzió: {tag}. Letöltés a kiadási oldalról.": "New version: {tag}. Download it from the release page.",
     "Újrapróbálás": "Retry",
@@ -622,4 +594,68 @@ CATALOG = {
     "A mentett letöltési sor nem olvasható, kimarad: {error}": "The saved download queue cannot be read, skipped: {error}",
     "Egy mentett letöltés hibás, kimarad: {error}": "A saved download is invalid, skipped: {error}",
     "Hibás letöltési adat.": "Invalid download data.",
+    # 0.5.0 – az összetevők (yt-dlp, Deno, FFmpeg) frissítése
+    "A YouTube lejátszóellenőrzését nem sikerült megoldani. Frissítsd az összetevőket (yt-dlp, Deno) az Eszközök és frissítés ablakban.":
+        "YouTube's player check could not be solved. Update the components (yt-dlp, Deno) in the Tools and updates window.",
+    "A YouTube és más oldalak gyakran változnak; ha a letöltés hibát ad, először frissítsd az összetevőket. A program csak a hivatalos GitHub-kiadásokat telepíti, SHA-256 ellenőrzés és próbafuttatás után, és megtartja az előző verziót.":
+        "YouTube and other sites change often; if a download fails, update the components first. The app only installs the official GitHub releases, after a SHA-256 check and a test run, and keeps the previous version.",
+    "A hivatalos Deno-kiadás nem tartalmaz Windows-csomagot.": "The official Deno release has no Windows package.",
+    "A letöltési cím nem a hivatalos Deno kiadási oldalra mutat.":
+        "The download address does not point to the official Deno releases.",
+    "A letöltési cím nem a hivatalos FFmpeg-Builds kiadási oldalra mutat.":
+        "The download address does not point to the official FFmpeg-Builds releases.",
+    "A letöltött csomag sérült.": "The downloaded package is damaged.",
+    "A letöltött csomagból hiányzik: {files}": "Missing from the downloaded package: {files}",
+    "A letöltött fájl SHA-256 ellenőrzése sikertelen; a régi verzió marad.":
+        "The SHA-256 check of the downloaded file failed; the old version is kept.",
+    "A program mappájából hiányzik a bin\\ffmpeg.exe. Telepítsd az Eszközök és frissítés ablakban (Frissítések keresése, majd Frissítés), vagy csomagold ki újra a teljes portable ZIP-et.":
+        "bin\\ffmpeg.exe is missing from the app folder. Install it in the Tools and updates window (Check for updates, then Update), or extract the complete portable ZIP again.",
+    "A visszaállítás nem sikerült.": "The restore failed.",
+    "A(z) {name} nem indul el megfelelően.": "{name} does not start properly.",
+    "Az összetevők (yt-dlp, Deno, FFmpeg) verziói és frissítése":
+        "Versions and updates of the components (yt-dlp, Deno, FFmpeg)",
+    "Az új {name} próbája nem sikerült; a régi verzió marad.":
+        "The test of the new {name} failed; the old version is kept.",
+    "Elérhető frissítés: {names}": "Update available: {names}",
+    "Előző verzió": "Previous version",
+    "Frissíthető: {names} – összesen kb. {size} letöltés. Kattints a Frissítés gombra.":
+        "Can be updated: {names} – about {size} to download in total. Click Update.",
+    "Frissítés indul…": "Starting the update…",
+    "Frissítés kész: {name} {version}": "Update complete: {name} {version}",
+    "Frissítés érhető el": "Update available",
+    "Frissítés: {name} ({number}/{total})": "Updating: {name} ({number}/{total})",
+    "Frissítések keresése": "Check for updates",
+    "Frissítések keresése a GitHubon…": "Checking GitHub for updates…",
+    "Frissítési hiba – {name}: {error}": "Update error – {name}: {error}",
+    "Frissítéskeresés – {name}: {error}": "Update check – {name}: {error}",
+    "Hetente egyszer magától is keressen frissítést (csak szól, magától nem telepít)":
+        "Also check for updates once a week by itself (it only tells you, it never installs by itself)",
+    "Ismeretlen összetevő.": "Unknown component.",
+    "Kicsomagolás…": "Extracting…",
+    "Kész: {names} frissítve.": "Done: {names} updated.",
+    "Később": "Later",
+    "Letöltés: {name} {version} ({size})": "Downloading: {name} {version} ({size})",
+    "Megnézem": "Show me",
+    "Minden összetevő naprakész.": "All components are up to date.",
+    "Nem sikerült lekérdezni: {names}.": "Could not check: {names}.",
+    "Nem sikerült: {names} – a régi változat maradt.": "Failed: {names} – the old version was kept.",
+    "Nem található megfelelő FFmpeg-kiadás.": "No suitable FFmpeg release was found.",
+    "Nincs elég szabad hely a frissítéshez (kb. {need} kell, {free} szabad).":
+        "Not enough free space for the update (about {need} needed, {free} free).",
+    "Nincs korábbi verzió elmentve.": "No previous version has been saved.",
+    "Nincs visszaállítható korábbi verzió.": "There is no previous version to restore.",
+    "Próba: {name}…": "Testing: {name}…",
+    "Visszaállítod a(z) {name} előző változatát ({version})?": "Restore the previous version of {name} ({version})?",
+    "Visszaállítva: {name} {version}": "Restored: {name} {version}",
+    "Visszaállítás: {name}": "Restoring: {name}",
+    "Várd meg, amíg a frissítés befejeződik.": "Please wait until the update finishes.",
+    "frissítve": "updated",
+    "naprakész": "up to date",
+    "nem sikerült lekérdezni": "could not be checked",
+    "nem sikerült – a régi maradt": "failed – the old one was kept",
+    "yt-dlp csatorna:": "yt-dlp channel:",
+    "Összetevők frissítése": "Update components",
+    "Új: {version} ({size})": "New: {version} ({size})",
+    "Újabb változat: {names} (kb. {size} letöltés). A telepítés az Eszközök és frissítés ablakban egy gombnyomás; magától nem indul el.":
+        "A newer version is available: {names} (about {size} to download). Installing it is one click in the Tools and updates window; it never starts by itself.",
 }

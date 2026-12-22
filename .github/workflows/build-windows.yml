@@ -19,12 +19,15 @@ jobs:
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
+          # Csak az api.github.com-lekérdezésekhez (korlátozás); a letöltésekhez nem.
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./build/build_windows.ps1
-      - name: Upload portable ZIP
+      - name: Upload portable ZIP and FFmpeg source
         uses: actions/upload-artifact@v4
         with:
           name: YTDLPStudio-Windows-x64-portable
           path: |
             dist/YTDLPStudio-*-Windows-x64-portable.zip
             dist/YTDLPStudio-*-Windows-x64-portable.zip.sha256
+            dist/FFmpeg-*.tar.gz
           if-no-files-found: error

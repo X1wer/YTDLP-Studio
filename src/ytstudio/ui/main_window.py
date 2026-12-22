@@ -26,7 +26,7 @@ from .widgets import (Banner, Card, CheckList, ChoiceBox, Collapsible, IconLabel
                       SegmentedControl, Spinner, ThumbnailView, TimeEdit, ToggleSwitch, button, label,
                       set_icon)
 from .. import APP_NAME, __version__
-from .. import engine
+from .. import engine, updater
 from ..core import (AUDIO_KIND_LABELS, SUB_KIND_LABELS, DownloadOptions, PlaylistInfo, VideoInfo,
                     estimate_size, fmt_duration, fmt_size, fmt_time, normalize_url, safe_component,
                     sort_subtitles, validate_url)
@@ -62,6 +62,7 @@ def resource(name: str) -> Path:
 class _Bridge(QObject):
     analysisDone = Signal(int, object)
     analysisFailed = Signal(int, object)
+    updatesChecked = Signal(object, object)
 
 
 class MainWindow(QMainWindow):
@@ -79,6 +80,7 @@ class MainWindow(QMainWindow):
         self._bridge = _Bridge()
         self._bridge.analysisDone.connect(self._analysis_done)
         self._bridge.analysisFailed.connect(self._analysis_failed)
+        self._bridge.updatesChecked.connect(self._updates_checked)
         self._net = QNetworkAccessManager(self)
         self._thumb_reply: QNetworkReply | None = None
         self.setWindowTitle(APP_NAME)
@@ -104,6 +106,9 @@ class MainWindow(QMainWindow):
         outer.addWidget(self._build_url_card())
         self.banner = Banner()
         outer.addWidget(self.banner)
+        # Külön sáv, hogy a heti frissítésjelzés és az elemzés hibaüzenete ne írja felül egymást.
+        self.update_banner = Banner()
+        outer.addWidget(self.update_banner)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setChildrenCollapsible(False)
@@ -174,7 +179,7 @@ class MainWindow(QMainWindow):
         log_button = button(tr("Napló"), "ghost", "log", "muted", tr("Részletes technikai napló"))
         log_button.clicked.connect(self._show_log)
         tools_button = button(tr("Eszközök és frissítés"), "ghost", "update", "muted",
-                              tr("Összetevők verziói, yt-dlp frissítése"))
+                              tr("Az összetevők (yt-dlp, Deno, FFmpeg) verziói és frissítése"))
         tools_button.clicked.connect(self._show_tools)
         settings_button = button(tr("Beállítások"), "ghost", "settings", "muted")
         settings_button.clicked.connect(self._show_settings)
@@ -710,7 +715,7 @@ class MainWindow(QMainWindow):
         if friendly.kind == "login":
             actions.append((tr("Beállítások…"), self._show_settings))
         elif friendly.kind in ("update", "bot_check"):
-            actions.append((tr("yt-dlp frissítése"), self._show_tools))
+            actions.append((tr("Összetevők frissítése"), lambda: self._show_tools(check_now=True)))
         self.banner.show_message("warning" if friendly.throttled or friendly.kind == "login" else "error",
                                  friendly.title, friendly.message, actions)
 
@@ -1380,11 +1385,61 @@ class MainWindow(QMainWindow):
                     self._restart_after_close = True
                     self.close()
 
-    def _show_tools(self) -> None:
-        ToolsDialog(self.settings, self._can_update, self).exec()
+    def _show_tools(self, check_now: bool = False) -> None:
+        self.update_banner.hide()
+        ToolsDialog(self.settings, self._can_update, self, check_now=check_now).exec()
 
     def _can_update(self) -> bool:
         return not self.manager.running() and self._cancel is None
+
+    # ------------------------------------------------------------------ #
+    # Heti frissítéskeresés (csak jelez, magától nem telepít)
+    # ------------------------------------------------------------------ #
+    def schedule_update_check(self, delay_ms: int = 5000) -> bool:
+        """Induláskor: ha bekapcsolva és egy hete nem volt sikeres keresés, a háttérben megnézi, van-e újabb
+        összetevő. A program indulását nem lassítja; hálózati hiba esetén csendben a következő indításkor próbálja."""
+        if not self.settings.auto_update_check or not updater.update_check_due(self.settings.last_update_check):
+            return False
+        QTimer.singleShot(delay_ms, self._start_update_check)
+        return True
+
+    def _start_update_check(self) -> None:
+        channel = self.settings.ytdlp_channel
+        bridge = self._bridge
+
+        def work():
+            results = updater.fetch_all(channel)
+            versions = {key: engine.tool_version(key) for key in updater.ORDER}
+            try:
+                bridge.updatesChecked.emit(results, versions)
+            except RuntimeError:  # közben bezárták a programot
+                pass
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _updates_checked(self, results: dict, versions: dict) -> None:
+        failed = [key for key in updater.ORDER if not isinstance(results.get(key), updater.Release)]
+        for key in failed:
+            log(tr("Frissítéskeresés – {name}: {error}").format(name=updater.COMPONENTS[key].name,
+                                                               error=results.get(key)))
+        if not failed:
+            from datetime import date
+            self.settings.last_update_check = date.today().isoformat()
+            self.settings.save()
+        pending = [key for key in updater.ORDER if key not in failed
+                   and updater.update_available(results[key], versions.get(key, ""))]
+        if pending:
+            self.show_update_notice(pending, results)
+
+    def show_update_notice(self, pending: list[str], releases: dict) -> None:
+        size = sum(releases[key].size for key in pending)
+        names = ", ".join(updater.COMPONENTS[key].name for key in pending)
+        log(tr("Elérhető frissítés: {names}").format(names=names))
+        self.update_banner.show_message(
+            "info", tr("Frissítés érhető el"),
+            tr("Újabb változat: {names} (kb. {size} letöltés). A telepítés az Eszközök és frissítés ablakban "
+               "egy gombnyomás; magától nem indul el.").format(names=names, size=fmt_size(size)),
+            [(tr("Megnézem"), lambda: self._show_tools(check_now=True)), (tr("Később"), self.update_banner.hide)])
 
     def _show_log(self) -> None:
         if self.log_window is None:

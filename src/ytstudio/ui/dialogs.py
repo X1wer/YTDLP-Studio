@@ -5,7 +5,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout,
@@ -20,6 +20,7 @@ from .. import APP_NAME, APP_REPO, __version__
 from ..langs import NAMES, language_name
 from ..settings import COOKIE_BROWSERS, UI_SCALES, Settings, bin_dir, data_dir
 from .. import updater
+from ..core import fmt_size
 from ..engine import tool_version
 
 
@@ -180,43 +181,79 @@ class SettingsDialog(_Dialog):
 
 class _Worker(QObject):
     done = Signal(str, object)
+    progress = Signal(str)
+
+
+def _emit(signal, *args) -> None:
+    """Jelzés háttérszálból; ha az ablakot közben bezárták, a jelzés elmarad."""
+    try:
+        signal.emit(*args)
+    except RuntimeError:
+        pass
+
+
+def component_title(key: str) -> str:
+    return tr("Deno (JavaScript-futtató)") if key == "deno" else updater.COMPONENTS[key].name
+
+
+def needs_update(key: str, release: updater.Release, current: str, channel_before: str) -> bool:
+    """Telepítendő-e: újabb a telepítettnél, vagy a yt-dlp csatornája megváltozott (pl. nightly → stabil)."""
+    if updater.update_available(release, current):
+        return True
+    return key == "yt-dlp" and release.channel != channel_before
 
 
 class ToolsDialog(_Dialog):
-    """Összetevők verziói, yt-dlp frissítés (stable/nightly), visszaállítás."""
+    """Összetevők verziói, közös frissítéskeresés és -telepítés (yt-dlp, Deno, FFmpeg), visszaállítás."""
 
-    def __init__(self, settings: Settings, can_update, parent=None):
+    def __init__(self, settings: Settings, can_update, parent=None, *, check_now: bool = False):
         super().__init__(tr("Eszközök és frissítés"), parent)
         self.settings = settings
         self.can_update = can_update
-        self.release: updater.Release | None = None
-        self.resize(620, 0)
+        self.releases: dict[str, updater.Release] = {}
+        self.pending: list[str] = []
+        self.versions: dict[str, str] = {}
+        self._busy = ""
+        self._check_after_versions = check_now
+        self._step = ""
+        self.resize(760, 0)
         self.worker = _Worker()
         self.worker.done.connect(self._on_done)
+        self.worker.progress.connect(self._on_progress)
 
-        versions = Card(tr("Összetevők"), "tools")
+        card = Card(tr("Összetevők"), "tools")
+        card.body.addWidget(label(tr("A YouTube és más oldalak gyakran változnak; ha a letöltés hibát ad, "
+                                     "először frissítsd az összetevőket. A program csak a hivatalos "
+                                     "GitHub-kiadásokat telepíti, SHA-256 ellenőrzés és próbafuttatás után, "
+                                     "és megtartja az előző verziót."), "muted", wrap=True))
         grid = QGridLayout()
         grid.setHorizontalSpacing(18)
         grid.setVerticalSpacing(8)
+        grid.addWidget(label(APP_NAME), 0, 0)
+        grid.addWidget(label(__version__, "muted", selectable=True), 0, 1)
         self.version_labels: dict[str, object] = {}
-        rows = [("app", APP_NAME), ("yt-dlp", "yt-dlp"), ("ffmpeg", "FFmpeg"), ("deno", tr("Deno (JavaScript-futtató)"))]
-        for row, (key, name) in enumerate(rows):
-            grid.addWidget(label(name), row, 0)
-            value = label(__version__ if key == "app" else tr("lekérdezés…"), "muted", selectable=True)
+        self.state_labels: dict[str, object] = {}
+        self.restore_buttons: dict[str, object] = {}
+        for row, key in enumerate(updater.ORDER, start=1):
+            grid.addWidget(label(component_title(key)), row, 0)
+            value = label(tr("lekérdezés…"), "muted", selectable=True)
             grid.addWidget(value, row, 1)
+            state = label("", "muted", wrap=True)
+            grid.addWidget(state, row, 2)
+            restore = button(tr("Előző verzió"), "ghost", "restore", "muted")
+            restore.clicked.connect(lambda _checked=False, k=key: self._restore(k))
+            restore.hide()
+            grid.addWidget(restore, row, 3)
+            # A sor magassága ne függjön attól, látszik-e a gomb (különben a sorok összenyomódnak, majd ugrálnak).
+            grid.setRowMinimumHeight(row, restore.sizeHint().height())
             self.version_labels[key] = value
-        grid.setColumnStretch(1, 1)
-        versions.body.addLayout(grid)
-        versions.body.addWidget(label(tr("Programmappa: {path}").format(path=bin_dir()), "faint", wrap=True, selectable=True))
-        self.root.addWidget(versions)
+            self.state_labels[key] = state
+            self.restore_buttons[key] = restore
+        grid.setColumnStretch(2, 1)
+        card.body.addLayout(grid)
 
-        upd = Card(tr("yt-dlp frissítése"), "update")
-        upd.body.addWidget(label(tr("A YouTube és más oldalak gyakran változnak; ha a letöltés hibát ad, "
-                                 "először frissítsd a yt-dlp-t. A program csak a hivatalos GitHub-kiadást "
-                                 "telepíti, SHA-256 ellenőrzés után, és megtartja az előző verziót."),
-                                 "muted", wrap=True))
         channel_row = QHBoxLayout()
-        channel_row.addWidget(label(tr("Csatorna:")))
+        channel_row.addWidget(label(tr("yt-dlp csatorna:")))
         self.stable = QRadioButton(tr("Stabil (ajánlott)"))
         self.nightly = QRadioButton(tr("Nightly (legfrissebb javítások)"))
         group = QButtonGroup(self)
@@ -226,28 +263,31 @@ class ToolsDialog(_Dialog):
         channel_row.addWidget(self.stable)
         channel_row.addWidget(self.nightly)
         channel_row.addStretch(1)
-        upd.body.addLayout(channel_row)
+        card.body.addLayout(channel_row)
+
         status_row = QHBoxLayout()
         self.spinner = Spinner()
         self.spinner.hide()
         self.status = label("", "muted", wrap=True)
-        status_row.addWidget(self.spinner)
+        status_row.addWidget(self.spinner, 0, Qt.AlignmentFlag.AlignTop)
         status_row.addWidget(self.status, 1)
-        upd.body.addLayout(status_row)
+        card.body.addLayout(status_row)
         actions = QHBoxLayout()
-        self.check_button = button(tr("Frissítés keresése"), None, "search")
+        self.check_button = button(tr("Frissítések keresése"), None, "search")
         self.check_button.clicked.connect(self._check)
-        self.install_button = button(tr("Telepítés"), "primary", "download")
+        self.install_button = button(tr("Frissítés"), "primary", "download")
         self.install_button.clicked.connect(self._install)
         self.install_button.setEnabled(False)
-        self.restore_button = button(tr("Előző verzió visszaállítása"), "ghost", "restore", "muted")
-        self.restore_button.clicked.connect(self._restore)
         actions.addWidget(self.check_button)
         actions.addWidget(self.install_button)
         actions.addStretch(1)
-        actions.addWidget(self.restore_button)
-        upd.body.addLayout(actions)
-        self.root.addWidget(upd)
+        card.body.addLayout(actions)
+        self.auto_check = QCheckBox(tr("Hetente egyszer magától is keressen frissítést (csak szól, magától nem telepít)"))
+        self.auto_check.setChecked(settings.auto_update_check)
+        self.auto_check.toggled.connect(self._auto_check_toggled)
+        card.body.addWidget(self.auto_check)
+        card.body.addWidget(label(tr("Programmappa: {path}").format(path=bin_dir()), "faint", wrap=True, selectable=True))
+        self.root.addWidget(card)
 
         app_card = Card(tr("{app} frissítése").format(app=APP_NAME), "info")
         if APP_REPO:
@@ -268,116 +308,263 @@ class ToolsDialog(_Dialog):
         close.button(QDialogButtonBox.StandardButton.Close).setText(tr("Bezárás"))
         close.rejected.connect(self.reject)
         self.root.addWidget(close)
+        self._refresh_restore_buttons()
         self._refresh_versions()
 
+    # ------------------------------------------------------------------ #
+    def reject(self) -> None:
+        if self._busy in ("install", "restore"):
+            QMessageBox.information(self, tr("Frissítés"), tr("Várd meg, amíg a frissítés befejeződik."))
+            return
+        super().reject()
+
+    def _set_busy(self, kind: str) -> None:
+        self._busy = kind
+        busy = bool(kind)
+        if busy:
+            self.spinner.start()
+        else:
+            self.spinner.stop()
+        self.check_button.setEnabled(not busy)
+        self.install_button.setEnabled(not busy and bool(self.pending))
+        for widget in (self.stable, self.nightly, *self.restore_buttons.values()):
+            widget.setEnabled(not busy)
+
     def _run(self, kind: str, func) -> None:
-        self.spinner.start()
-        for b in (self.check_button, self.install_button, self.restore_button):
-            b.setEnabled(False)
+        self._set_busy(kind.split(":", 1)[0])
 
         def work():
             try:
-                self.worker.done.emit(kind, func())
+                _emit(self.worker.done, kind, func())
             except Exception as exc:  # noqa: BLE001
-                self.worker.done.emit("error:" + kind, exc)
+                _emit(self.worker.done, "error:" + kind, exc)
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _notify(self, message: str) -> None:
+        """Háttérszálból: a napló és az ablak állapotsora."""
+        log(message)
+        _emit(self.worker.progress, message)
+
+    def _on_progress(self, message: str) -> None:
+        if self._busy in ("install", "restore"):
+            self.status.setText(f"{self._step}\n{message}" if self._step else message)
+            self._fit_height()
+
+    def _fit_height(self) -> None:
+        """Ha a szövegek (pl. kétsoros állapot) több helyet kérnek, az ablak nőjön meg, ne nyomja össze a sorokat."""
+        layout = self.layout()
+        layout.activate()
+        needed = layout.heightForWidth(self.width()) if layout.hasHeightForWidth() else layout.sizeHint().height()
+        if needed > self.height():
+            self.resize(self.width(), needed)
+
+    def _auto_check_toggled(self, checked: bool) -> None:
+        self.settings.auto_update_check = checked
+        self.settings.save()
+
     def _refresh_versions(self) -> None:
         def collect():
-            return {name: tool_version(name) for name in ("yt-dlp", "ffmpeg", "deno")}
+            return {key: tool_version(key) for key in updater.ORDER}
         self._run("versions", collect)
+
+    def _refresh_restore_buttons(self) -> None:
+        directory = bin_dir()
+        for key, widget in self.restore_buttons.items():
+            available = updater.has_backup(key, directory)
+            widget.setVisible(available)
+            if available:
+                widget.setToolTip(tr("Mentett verzió: {version}").format(
+                    version=updater.component_backup_version(key, directory) or tr("ismeretlen")))
 
     def _channel(self) -> str:
         return "nightly" if self.nightly.isChecked() else "stable"
 
     def _check(self) -> None:
-        self.status.setText(tr("Kiadás lekérdezése a GitHubról…"))
+        self.status.setText(tr("Frissítések keresése a GitHubon…"))
         channel = self._channel()
-        self._run("check", lambda: updater.fetch_latest(channel))
+        self._run("check", lambda: updater.fetch_all(channel))
+
+    def _show_state(self, key: str) -> None:
+        """Egy sor állapota a legutóbbi keresés szerint."""
+        release = self.releases.get(key)
+        if release is None:
+            return
+        text = tr("Új: {version} ({size})").format(version=release.display_version, size=fmt_size(release.size)) \
+            if key in self.pending else tr("naprakész")
+        self.state_labels[key].setText(text)
+
+    def _apply_check(self, results: dict) -> None:
+        channel_before = self.settings.ytdlp_channel
+        self.releases = {k: v for k, v in results.items() if isinstance(v, updater.Release)}
+        failed = [k for k in updater.ORDER if not isinstance(results.get(k), updater.Release)]
+        self.pending = [k for k in updater.ORDER if k in self.releases
+                        and needs_update(k, self.releases[k], self.versions.get(k, ""), channel_before)]
+        for key in updater.ORDER:
+            if key in failed:
+                self.state_labels[key].setText(tr("nem sikerült lekérdezni"))
+                log(tr("Frissítéskeresés – {name}: {error}").format(name=updater.COMPONENTS[key].name,
+                                                                   error=results.get(key)))
+            else:
+                self._show_state(key)
+        if "yt-dlp" in self.releases:
+            self.settings.ytdlp_channel = self.releases["yt-dlp"].channel
+        if not failed:
+            from datetime import date
+            self.settings.last_update_check = date.today().isoformat()
+        self.settings.save()
+        parts = []
+        if self.pending:
+            size = sum(self.releases[k].size for k in self.pending)
+            parts.append(tr("Frissíthető: {names} – összesen kb. {size} letöltés. Kattints a Frissítés gombra.").format(
+                names=", ".join(updater.COMPONENTS[k].name for k in self.pending), size=fmt_size(size)))
+        elif not failed:
+            parts.append(tr("Minden összetevő naprakész."))
+        if failed:
+            errors = [str(results.get(k)) for k in failed]
+            offline = any("urlopen" in e or "getaddrinfo" in e for e in errors)
+            parts.append(tr("Nincs internetkapcsolat, vagy a GitHub nem érhető el.") if offline else
+                         tr("Nem sikerült lekérdezni: {names}.").format(
+                             names=", ".join(updater.COMPONENTS[k].name for k in failed)))
+        self.status.setText(" ".join(parts))
+        self.install_button.setEnabled(bool(self.pending))
+        self._fit_height()
 
     def _install(self) -> None:
-        if not self.release:
+        if not self.pending:
             return
         if not self.can_update():
             QMessageBox.information(self, tr("Frissítés"), tr("A frissítés a futó letöltések és elemzések "
                                     "befejezése után lehetséges."))
             return
-        release = self.release
-        current = self._current
-        target = bin_dir() / "yt-dlp.exe"
-        self.status.setText(tr("yt-dlp {tag} letöltése és ellenőrzése…").format(tag=release.tag))
-        self._run("install", lambda: updater.install_release(release, target, current, log))
+        items = [(k, self.releases[k], self.versions.get(k, "")) for k in self.pending]
+        directory = bin_dir()
 
-    def _restore(self) -> None:
-        target = bin_dir() / "yt-dlp.exe"
-        if not updater.backup_path(target).is_file():
-            QMessageBox.information(self, tr("Visszaállítás"), tr("Nincs korábbi yt-dlp-verzió elmentve."))
+        def work():
+            results = {}
+            for number, (key, release, current) in enumerate(items, start=1):
+                self._step = tr("Frissítés: {name} ({number}/{total})").format(
+                    name=updater.COMPONENTS[key].name, number=number, total=len(items))
+                try:
+                    results[key] = updater.install_component(release, directory, current, self._notify)
+                except Exception as exc:  # noqa: BLE001 - a többi összetevő frissítése ettől még mehet
+                    log(tr("Frissítési hiba – {name}: {error}").format(name=updater.COMPONENTS[key].name, error=exc))
+                    results[key] = exc
+            return results
+
+        self.status.setText(tr("Frissítés indul…"))
+        self._run("install", work)
+
+    def _restore(self, key: str) -> None:
+        directory = bin_dir()
+        if not updater.has_backup(key, directory):
+            QMessageBox.information(self, tr("Visszaállítás"), tr("Nincs korábbi verzió elmentve."))
             return
         if not self.can_update():
             QMessageBox.information(self, tr("Visszaállítás"), tr("Várd meg a futó letöltések végét."))
             return
-        old = updater.backup_version(target) or tr("korábbi")
-        if QMessageBox.question(self, tr("Visszaállítás"), tr("Visszaállítod a(z) {version} yt-dlp-verziót?").format(version=old)) != QMessageBox.StandardButton.Yes:
+        name = updater.COMPONENTS[key].name
+        old = updater.component_backup_version(key, directory) or tr("korábbi")
+        if QMessageBox.question(self, tr("Visszaállítás"), tr("Visszaállítod a(z) {name} előző változatát ({version})?").format(
+                name=name, version=old)) != QMessageBox.StandardButton.Yes:
             return
-        self._run("restore", lambda: updater.restore_backup(target, log))
-
-    @property
-    def _current(self) -> str:
-        return self.version_labels["yt-dlp"].text()
+        self._step = tr("Visszaállítás: {name}").format(name=name)
+        self.status.setText(self._step)
+        self._run("restore:" + key, lambda: updater.restore_component(key, directory, self._notify))
 
     def _check_app(self) -> None:
         self.app_status.setText(tr("Lekérdezés…"))
-        self._run("app", updater.fetch_app_release)
+        threading.Thread(target=lambda: self._app_work(), daemon=True).start()
+
+    def _app_work(self) -> None:
+        try:
+            _emit(self.worker.done, "app", updater.fetch_app_release())
+        except Exception as exc:  # noqa: BLE001
+            _emit(self.worker.done, "error:app", exc)
 
     def _on_done(self, kind: str, payload) -> None:
-        self.spinner.stop()
-        self.check_button.setEnabled(True)
-        target = bin_dir() / "yt-dlp.exe"
-        self.restore_button.setEnabled(updater.backup_path(target).is_file())
-        self.restore_button.setToolTip(tr("Mentett verzió: {version}").format(version=updater.backup_version(target) or tr("ismeretlen")))
+        QTimer.singleShot(0, self._fit_height)  # a szövegek frissítése után
+        if kind in ("app", "error:app"):
+            self._app_done(kind, payload)
+            return
+        base = kind.removeprefix("error:").split(":", 1)
+        self._step = ""
+        self._set_busy("")
+        self._refresh_restore_buttons()
         if kind.startswith("error:"):
             message = str(payload)
             if "urlopen" in message or "getaddrinfo" in message:
                 message = tr("Nincs internetkapcsolat, vagy a GitHub nem érhető el.")
             self.status.setText(tr("Hiba: ") + message)
             log(tr("Frissítési hiba: ") + str(payload))
-            if kind == "error:install":
-                QMessageBox.warning(self, tr("Frissítés"), tr("A frissítés nem sikerült, a korábbi verzió maradt.") + "\n\n" + message)
-            if kind == "error:app" and APP_REPO:
-                self.app_status.setText(tr("Nem sikerült lekérdezni: ") + message)
-            self.install_button.setEnabled(self.release is not None)
+            if base[0] == "restore":
+                QMessageBox.warning(self, tr("Visszaállítás"), tr("A visszaállítás nem sikerült.") + "\n\n" + message)
             return
         if kind == "versions":
-            for name, value in payload.items():
-                self.version_labels[name].setText(value or tr("hiányzik"))
-            self.install_button.setEnabled(self.release is not None)
+            self.versions = {k: v for k, v in payload.items()}
+            for key, value in payload.items():
+                self.version_labels[key].setText(value or tr("hiányzik"))
+            if self._check_after_versions:
+                self._check_after_versions = False
+                self._check()
         elif kind == "check":
-            self.release = payload
-            current = self._current
-            if updater.is_newer(payload.tag, current):
-                self.status.setText(tr("Elérhető: yt-dlp {tag} ({date}, {channel}). Telepített: {current}.").format(
-                    tag=payload.tag, date=payload.date, channel=payload.channel, current=current))
-                self.install_button.setEnabled(True)
-            else:
-                self.status.setText(tr("A telepített yt-dlp ({current}) naprakész a(z) {channel} csatornán.").format(current=current, channel=payload.channel))
-                self.install_button.setEnabled(payload.channel != self.settings.ytdlp_channel)
-            self.settings.ytdlp_channel = payload.channel
-            self.settings.save()
-        elif kind in ("install", "restore"):
-            self.status.setText((tr("Telepítve: ") if kind == "install" else tr("Visszaállítva: ")) + str(payload))
-            self.version_labels["yt-dlp"].setText(str(payload))
-            self.install_button.setEnabled(False)
-        elif kind == "app" and APP_REPO:
-            if payload is None:
-                self.app_status.setText(tr("Nincs beállítva frissítési forrás."))
-            else:
-                tag, page = payload
-                if updater.is_newer(tag, __version__):
-                    self.app_status.setText(tr("Új verzió: {tag}. Letöltés a kiadási oldalról.").format(tag=tag))
-                    webbrowser.open(page)
-                else:
-                    self.app_status.setText(tr("A program naprakész."))
+            self._apply_check(payload)
+        elif kind == "install":
+            self._install_done(payload)
+        elif base[0] == "restore":
+            key = base[1]
+            self.versions[key] = str(payload)
+            self.version_labels[key].setText(str(payload))
+            if key in self.releases:
+                channel = self.settings.ytdlp_channel
+                if needs_update(key, self.releases[key], str(payload), channel) and key not in self.pending:
+                    self.pending = [k for k in updater.ORDER if k in self.pending or k == key]
+                self._show_state(key)
+            self.install_button.setEnabled(bool(self.pending))
+            self.status.setText(tr("Visszaállítva: {name} {version}").format(
+                name=updater.COMPONENTS[key].name, version=payload))
+
+    def _install_done(self, results: dict) -> None:
+        done = [k for k, v in results.items() if not isinstance(v, Exception)]
+        failed = [k for k, v in results.items() if isinstance(v, Exception)]
+        for key in done:
+            self.versions[key] = str(results[key])
+            self.version_labels[key].setText(str(results[key]))
+            self.state_labels[key].setText(tr("frissítve"))
+        for key in failed:
+            self.state_labels[key].setText(tr("nem sikerült – a régi maradt"))
+        self.pending = [k for k in self.pending if k in failed]
+        self.install_button.setEnabled(bool(self.pending))
+
+        def names(keys: list[str]) -> str:
+            return ", ".join(updater.COMPONENTS[k].name for k in keys)
+
+        if not failed:
+            self.status.setText(tr("Kész: {names} frissítve.").format(names=names(done)))
+            return
+        text = (tr("Kész: {names} frissítve.").format(names=names(done)) + " ") if done else ""
+        self.status.setText(text + tr("Nem sikerült: {names} – a régi változat maradt.").format(names=names(failed)))
+        details = "\n".join(f"{updater.COMPONENTS[k].name}: {results[k]}" for k in failed)
+        QMessageBox.warning(self, tr("Frissítés"), tr("A frissítés nem sikerült, a korábbi verzió maradt.") + "\n\n" + details)
+
+    def _app_done(self, kind: str, payload) -> None:
+        if not APP_REPO:
+            return
+        if kind == "error:app":
+            message = str(payload)
+            if "urlopen" in message or "getaddrinfo" in message:
+                message = tr("Nincs internetkapcsolat, vagy a GitHub nem érhető el.")
+            self.app_status.setText(tr("Nem sikerült lekérdezni: ") + message)
+            return
+        if payload is None:
+            self.app_status.setText(tr("Nincs beállítva frissítési forrás."))
+            return
+        tag, page = payload
+        if updater.is_newer(tag, __version__):
+            self.app_status.setText(tr("Új verzió: {tag}. Letöltés a kiadási oldalról.").format(tag=tag))
+            webbrowser.open(page)
+        else:
+            self.app_status.setText(tr("A program naprakész."))
 
 
 class LogWindow(QDialog):

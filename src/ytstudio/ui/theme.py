@@ -220,7 +220,17 @@ QCheckBox::indicator:disabled {{ background: {c['surface2']}; border-color: {c['
 QCheckBox:disabled {{ color: {c['faint']}; }}
 QRadioButton::indicator {{ width: 16px; height: 16px; border-radius: 9px; border: 1.5px solid {c['border_strong']};
                            background: {c['surface']}; }}
-QRadioButton::indicator:checked {{ border: 5px solid {c['accent']}; background: {c['surface']}; }}
+QRadioButton::indicator:hover {{ border-color: {c['accent']}; }}
+/* Bejelölve: kör alakú keret és pont benne. (A korábbi 5 px-es keret a 9 px-es sugárral lekerekített négyzetnek
+   látszott.) A méret ugyanaz marad, a felirat nem mozdul el. */
+QRadioButton::indicator:checked {{ border: 1.5px solid {c['accent']};
+    background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5, stop:0 {c['accent']},
+                                stop:0.52 {c['accent']}, stop:0.6 {c['surface']}, stop:1 {c['surface']}); }}
+QRadioButton::indicator:disabled {{ background: {c['surface2']}; border-color: {c['border']}; }}
+QRadioButton::indicator:checked:disabled {{ border-color: {c['faint']};
+    background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5, stop:0 {c['faint']},
+                                stop:0.52 {c['faint']}, stop:0.6 {c['surface2']}, stop:1 {c['surface2']}); }}
+QRadioButton:disabled {{ color: {c['faint']}; }}
 
 QProgressBar {{ background: {c['track']}; border: none; border-radius: 3px; max-height: 6px; min-height: 6px;
                 text-align: center; color: transparent; }}

@@ -172,4 +172,5 @@ def run() -> int:
     window.restore_queue()
     window.show()
     theme.set_dark_title_bar(window, theme.manager.dark)
+    window.schedule_update_check()
     return app.exec()

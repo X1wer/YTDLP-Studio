@@ -1,5 +1,23 @@
 # YTDLP Studio – tesztjelentés
 
+## 0.5.0 (2026-12-22) – az FFmpeg és a Deno frissítése a programból, heti keresés, az FFmpeg forrása
+
+| Ellenőrzés | Eredmény |
+|---|---|
+| Automatikus tesztek | ✅ **99/99** (21 új: `test_updater.py` +13, `test_tools_dialog.py` 8; `QT_QPA_PLATFORM=offscreen`) |
+| Kiadások értelmezése | ✅ Deno (`denoland/deno`), FFmpeg (`FFmpeg-Builds/FFmpeg-Builds` – korábban `BtbN/FFmpeg-Builds`, ugyanaz a tároló, a régi név alatti cím is elfogadott): a legnagyobb sorszámú napi build, a `-shared` és a `latest` kimarad; idegen letöltési cím elutasítva; az ellenőrzőösszeg-fájl két formátuma (sha256sum és a Deno PowerShell-listája) |
+| Csere és visszaállítás (teszt) | ✅ az `ffmpeg.exe` és az `ffprobe.exe` együtt cserélődik és áll vissza; sikertelen próbánál, a csere utáni hibánál és hiányos csomagnál mindkét régi fájl marad, félkész mentés nem marad; kevés szabad helynél letöltés sem indul |
+| Csere előtti próba a valódi FFmpeggel és Denóval (teszt, hálózat nélkül) | ✅ H.264/AAC próbavideó + MP3, ffprobe visszaolvasás; Deno `eval`; rossz eszköznél (ffprobe helyén ffmpeg) a próba elbukik |
+| Felület (teszt) | ✅ egy gomb keres, egy gomb frissít (sorrend: yt-dlp, Deno, FFmpeg); egy összetevő hibája után a többi frissül, a hiba látszik; offline: érthető üzenet, a dátum nem mentődik; az „Előző verzió” gomb csak mentésnél látszik; frissítés közben az ablak nem zárható; heti keresés csak esedékesen és bekapcsolva; „Később” elrejti a sávot; angol felületen nem marad magyar szöveg |
+| **Éles próba valódi letöltéssel** (a program másolatán, régebbi eszközökkel, valódi Windows-platformon, képernyőn kívüli ablakkal) | ✅ keresés: yt-dlp 2026.10.26, Deno 2.9.8, FFmpeg N-128691 → frissíthető mind (összesen 261,6 MB); **Frissítés**: 265 s alatt mind kész (yt-dlp 2026.12.12, Deno 2.9.9, FFmpeg N-130505), a régiek `.bak`-ként megmaradtak a verziójukkal; az FFmpeg **Előző verzió** gombja visszaállította az N-128691-et (és újra frissíthetőnek jelezte); a heti keresés a főablakban kiírta: „Frissítés érhető el – Újabb változat: FFmpeg (kb. 196,7 MB letöltés)” |
+| Elrendezés | ✅ az éles próba képein a keresés utáni sorok összenyomódtak (a verziószám alja levágódott) – javítva (állandó sormagasság, az ablak nő a szöveggel); regressziós teszt, amely a javítás nélkül elbukik; képernyőkép magyarul és angolul |
+| Élő hálózati próba, csak a frissítési lépések (`tests/live_check.py`, a YouTube-os lépések kihagyva) | ✅ **3/3**: yt-dlp 2026.12.12; Deno 2.9.8 → 2.9.9 → visszaállítva 2.9.8; FFmpeg N-128691 → N-130505 (206 MB) → visszaállítva – mind ideiglenes mappában |
+| RepoShelf | ℹ️ a kiadás fájlneve és szerkezete nem változott; a program a `bin\`-be frissít (mint eddig a yt-dlp-t), a RepoShelf egy későbbi programfrissítéskor a csomag (kiadáskori, legfrissebb) eszközeit teszi vissza |
+| Választógomb (bejelölve) | ✅ kör alakú keret és pont (eddig az 5 px-es keret és a 9 px-es sugár lekerekített négyzetet adott); világos és sötét témában, letiltva is látszik a választás (képernyőkép) |
+| Helyi build (Windows PowerShell 5.1, Python 3.11.9, PyInstaller 6.22.3, yt-dlp 2026.12.12, Deno 2.9.9, FFmpeg N-130505) | ✅ 99/99 teszt a buildben; ZIP 239 MB, 143 fájl, `/` útvonalak; `--selftest` ok (0.5.0, mind a 4 eszköz). Két javítás kellett: a PS 5.1 a GitHub-válasz tömbjét egy elemként adta (változóba téve javítva); a helyi futtatás elérte a GitHub névtelen óránkénti korlátját (a CI a saját tokenjével kérdez) |
+| FFmpeg pontos forrása | ✅ a build a legújabb napi FFmpeg-buildet (`autobuild-2026-12-21-12-44`) használja, rögzíti az FFmpeg commitját (`065ec55e1d…`) és a recept commitját (`ffcad35d07…`); letölti `FFmpeg-source-N-130505-g065ec55e1d.tar.gz` (18,8 MB) és `FFmpeg-Builds-recipe-ffcad35d07.tar.gz` (0,1 MB, benne a `scripts.d` a könyvtárak tárolóival és commitjaival), a főmappájukat ellenőrzi; a csomag `licenses\FFmpeg-SOURCE.txt` fájljában a nevük és SHA-256-juk egyezik |
+| Valódi képernyőn, kattintással végzett próba | ❌ nem történt (a felhasználó gépén nem vettem el a fókuszt); az éles próba a valódi ablakkódot hajtotta végre, képernyőn kívül |
+
 ## 0.4.0 kiegészítés (2026-12-21) – állítható méret, megmaradó letöltési sor, szabványos ZIP
 
 | Ellenőrzés | Eredmény |

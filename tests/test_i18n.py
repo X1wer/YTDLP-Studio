@@ -147,7 +147,22 @@ class EnglishUiTest(unittest.TestCase):
                 tools.show()
                 self.app.processEvents()
                 self.assert_english(tools)
+                # Keresés utáni állapot: frissíthető, naprakész és sikertelen sor, összegző szöveg.
+                from ytstudio.updater import Release
+                found = {"yt-dlp": Release("stable", "1.0", "", "u", "a", None, None, 1, component="yt-dlp", version="1.0"),
+                         "deno": Release("stable", "v9", "", "u", "a", None, None, 44_000_000, component="deno", version="9"),
+                         "ffmpeg": OSError("getaddrinfo failed")}
+                tools._apply_check(found)
+                self.app.processEvents()
+                self.assert_english(tools)
+                with patch("ytstudio.ui.dialogs.QMessageBox.warning"):  # a modális ablak megakasztaná a tesztet
+                    tools._install_done({"deno": RuntimeError("x")})
+                self.assert_english(tools)
                 tools.close()
+                w.show_update_notice(["deno"], found)
+                self.app.processEvents()
+                self.assert_english(w)
+                w.update_banner.hide()
             w.manager.jobs.clear()
             w.close()
 

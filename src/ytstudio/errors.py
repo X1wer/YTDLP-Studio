@@ -96,7 +96,8 @@ _RULES: list[tuple[str, FriendlyError]] = [
         "mappát, vagy zárd be a fájlt megnyitó programot."))),
     (r"ffmpeg not found|ffprobe and ffmpeg not found|ffmpeg is not installed", FriendlyError(
         N_("Hiányzik az FFmpeg"),
-        N_("A program mappájából hiányzik a bin\\ffmpeg.exe. Csomagold ki újra a teljes portable ZIP-et."),
+        N_("A program mappájából hiányzik a bin\\ffmpeg.exe. Telepítsd az Eszközök és frissítés ablakban "
+        "(Frissítések keresése, majd Frissítés), vagy csomagold ki újra a teljes portable ZIP-et."),
         False)),
     (r"Postprocessing: Conversion failed|Error opening output|Invalid data found", FriendlyError(
         N_("Utófeldolgozási hiba"),
@@ -112,8 +113,8 @@ _RULES: list[tuple[str, FriendlyError]] = [
         N_("Élő közvetítés letöltése a közvetítés végéig tarthat, és vágás nem alkalmazható rá."))),
     (r"JavaScript runtime|js.?runtime|jsc:|n challenge|nsig|Signature extraction failed", FriendlyError(
         N_("YouTube-ellenőrzés sikertelen"),
-        N_("A YouTube lejátszóellenőrzését nem sikerült megoldani. Frissítsd a yt-dlp-t az Eszközök "
-        "menüben; ha nem segít, ellenőrizd, hogy a bin\\deno.exe megvan-e."), kind="update")),
+        N_("A YouTube lejátszóellenőrzését nem sikerült megoldani. Frissítsd az összetevőket (yt-dlp, "
+        "Deno) az Eszközök és frissítés ablakban."), kind="update")),
 ]
 
 

@@ -51,9 +51,19 @@ function Find-BuildPython {
 # --------------------------------------------------------------------------
 # Hivatalos GitHub-kiadások letöltése SHA-256 ellenőrzéssel, gyorsítótárral
 # --------------------------------------------------------------------------
+$ApiHeaders = @{ 'User-Agent' = "YTDLPStudio-Build/$Version"; 'Accept' = 'application/vnd.github+json' }
+# CI-ben a GitHub tokenje csak az api.github.com-nak megy (a korlátozás miatt); a letöltésekhez nem.
+if ($env:GITHUB_TOKEN) { $ApiHeaders['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
+
+function Invoke-GitHubApi([string]$Path, [string]$Accept = 'application/vnd.github+json') {
+  $headers = $ApiHeaders.Clone()
+  $headers['Accept'] = $Accept
+  return Invoke-RestMethod -Uri "https://api.github.com/$Path" -Headers $headers
+}
+
 function Get-Release([string]$Repo, [string]$Tag = 'latest') {
-  $url = if ($Tag -eq 'latest') { "https://api.github.com/repos/$Repo/releases/latest" } else { "https://api.github.com/repos/$Repo/releases/tags/$Tag" }
-  return Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent' = "YTDLPStudio-Build/$Version"; 'Accept' = 'application/vnd.github+json' }
+  $path = if ($Tag -eq 'latest') { "repos/$Repo/releases/latest" } else { "repos/$Repo/releases/tags/$Tag" }
+  return Invoke-GitHubApi $path
 }
 
 function Get-VerifiedAsset([object]$Release, [string]$Name, [string]$Target, [switch]$RequireSha) {
@@ -61,9 +71,9 @@ function Get-VerifiedAsset([object]$Release, [string]$Name, [string]$Target, [sw
   if ($null -eq $asset) { throw "A kiadasbol hianyzik: $Name" }
   $expected = $null
   if ($asset.PSObject.Properties['digest'] -and "$($asset.digest)" -match '^sha256:([a-fA-F0-9]{64})$') { $expected = $Matches[1].ToUpper() }
-  $sums = @($Release.assets | Where-Object { $_.name -eq 'SHA2-256SUMS' }) | Select-Object -First 1
+  $sums = @($Release.assets | Where-Object { $_.name -in @('SHA2-256SUMS', 'checksums.sha256') }) | Select-Object -First 1
   if ($null -ne $sums) {
-    $sumFile = Join-Path $Downloads "$($Release.tag_name)-SHA2-256SUMS"
+    $sumFile = Join-Path $Downloads "$($Release.tag_name)-$($sums.name)"
     Invoke-WebRequest -UseBasicParsing -Uri $sums.browser_download_url -OutFile $sumFile
     foreach ($line in Get-Content $sumFile) {
       if ($line -match '^([A-Fa-f0-9]{64})\s+\*?(.+)$' -and $Matches[2].Trim() -eq $Name) {
@@ -98,6 +108,9 @@ function Get-VerifiedAsset([object]$Release, [string]$Name, [string]$Target, [sw
 }
 
 $versions = [ordered]@{ 'YTDLP Studio' = $Version }
+$FFmpegRepo = 'FFmpeg-Builds/FFmpeg-Builds'
+$FFmpegInfo = $null
+$FFmpegSource = @()
 if ($OfflineTools) {
   foreach ($tool in 'yt-dlp', 'ffmpeg', 'ffprobe', 'deno') {
     if (-not (Test-Path (Join-Path $Bin "$tool.exe"))) { throw "Hianyzik: bin\$tool.exe (futtasd -OfflineTools nelkul)" }
@@ -118,8 +131,24 @@ if ($OfflineTools) {
   Copy-Item (Join-Path $denoOut 'deno.exe') (Join-Path $Bin 'deno.exe') -Force
   $versions['Deno'] = "$($deno.tag_name) (github.com/denoland/deno)"
 
-  $ff = Get-Release 'BtbN/FFmpeg-Builds' 'latest'
-  $ffName = 'ffmpeg-master-latest-win64-gpl.zip'
+  # A legújabb napi build (autobuild-...) kiadása: ugyanaz a build, mint a 'latest', de a címke és a fájlnév
+  # állandó, így a pontos forrás rögzíthető. (A tároló 2026-ban BtbN/FFmpeg-Builds-ről költözött ide.)
+  $ffBest = $null
+  # Változóba: a Windows PowerShell 5.1 a JSON-tömböt egyetlen elemként adná tovább a @(...)-nek.
+  $ffReleases = Invoke-GitHubApi "repos/$FFmpegRepo/releases?per_page=6"
+  foreach ($rel in $ffReleases) {
+    if ($rel.draft -or $rel.prerelease -or $rel.tag_name -notlike 'autobuild-*') { continue }
+    foreach ($a in $rel.assets) {
+      if ($a.name -match '^ffmpeg-N-(\d+)-g([0-9a-f]+)-win64-gpl\.zip$') {
+        if ($null -eq $ffBest -or [int]$Matches[1] -gt $ffBest.Build) {
+          $ffBest = @{ Release = $rel; Name = $a.name; Build = [int]$Matches[1]; Short = $Matches[2]; Version = "N-$($Matches[1])-g$($Matches[2])" }
+        }
+      }
+    }
+  }
+  if ($null -eq $ffBest) { throw "Nem talalhato FFmpeg napi build (autobuild-...) a $FFmpegRepo tarolo kiadasai kozott." }
+  $ff = $ffBest.Release
+  $ffName = $ffBest.Name
   $ffZip = Join-Path $Downloads $ffName
   Get-VerifiedAsset $ff $ffName $ffZip -RequireSha
   $ffOut = Join-Path $Cache 'ffmpeg-extract'
@@ -132,8 +161,29 @@ if ($OfflineTools) {
   }
   $ffLicense = Get-ChildItem $ffOut -Recurse -File -Filter 'LICENSE*' | Select-Object -First 1
   if ($ffLicense) { Copy-Item $ffLicense.FullName (Join-Path $Cache 'ffmpeg-distribution-LICENSE.txt') -Force }
-  $ffAsset = @($ff.assets | Where-Object { $_.name -eq $ffName })[0]
-  $versions['FFmpeg'] = "BtbN/FFmpeg-Builds $($ff.tag_name), feltoltve $($ffAsset.updated_at) (win64-gpl)"
+  $versions['FFmpeg'] = "$($ffBest.Version) (win64-gpl), $FFmpegRepo $($ff.tag_name)"
+
+  # A pontos forrás (GPL): az FFmpeg forrása a build commitjánál és a build teljes receptje (szkriptek, javítások;
+  # a scripts.d-ben minden beépített könyvtár tárolója és commitja). Mindkettő a kiadás mellé kerül.
+  $ref = Invoke-GitHubApi "repos/$FFmpegRepo/git/ref/tags/$($ff.tag_name)"
+  $recipeSha = "$($ref.object.sha)"
+  if ($ref.object.type -eq 'tag') { $recipeSha = "$((Invoke-GitHubApi "repos/$FFmpegRepo/git/tags/$recipeSha").object.sha)" }
+  $ffCommit = "$(Invoke-GitHubApi "repos/FFmpeg/FFmpeg/commits/$($ffBest.Short)" 'application/vnd.github.sha')".Trim()
+  if ($ffCommit -notmatch '^[0-9a-f]{40}$' -or -not $ffCommit.StartsWith($ffBest.Short)) { throw "Az FFmpeg-commit nem azonosithato: $($ffBest.Short) -> $ffCommit" }
+  if ($recipeSha -notmatch '^[0-9a-f]{40}$') { throw "A build receptjenek commitja nem azonosithato: $recipeSha" }
+  Get-ChildItem $Dist -File -Filter 'FFmpeg-*.tar.gz' | Remove-Item -Force
+  $FFmpegSource = @(
+    @{ File = Join-Path $Dist "FFmpeg-source-$($ffBest.Version).tar.gz"; Url = "https://github.com/FFmpeg/FFmpeg/archive/$ffCommit.tar.gz"; Top = "FFmpeg-$ffCommit/" },
+    @{ File = Join-Path $Dist "FFmpeg-Builds-recipe-$($recipeSha.Substring(0, 10)).tar.gz"; Url = "https://github.com/$FFmpegRepo/archive/$recipeSha.tar.gz"; Top = "FFmpeg-Builds-$recipeSha/" })
+  foreach ($src in $FFmpegSource) {
+    Write-Host "  forras: $(Split-Path $src.File -Leaf)" -ForegroundColor Cyan
+    Invoke-WebRequest -UseBasicParsing -Uri $src.Url -OutFile $src.File -Headers @{ 'User-Agent' = "YTDLPStudio-Build/$Version" }
+    # A Windows saját tar.exe-je (a Git GNU tar-ja a 'D:\...' útvonalat távoli gépnek venné).
+    $entries = @(& (Join-Path $env:SystemRoot 'System32\tar.exe') -tzf $src.File)
+    if ($LASTEXITCODE -ne 0 -or $entries.Count -lt 2 -or "$($entries[0])" -ne $src.Top) { throw "Hibas forrascsomag: $($src.File) ($($entries[0]))" }
+    $src.Sha = (Get-FileHash -LiteralPath $src.File -Algorithm SHA256).Hash.ToLower()
+  }
+  $FFmpegInfo = @{ Version = $ffBest.Version; Tag = $ff.tag_name; Commit = $ffCommit; Recipe = $recipeSha }
 }
 
 # --------------------------------------------------------------------------
@@ -200,6 +250,45 @@ Get-ChildItem 'docs\licenses' -File | Where-Object { $_.Name -ne 'pillow-MIT-CMU
 $ffLicenseCached = Join-Path $Cache 'ffmpeg-distribution-LICENSE.txt'
 if (Test-Path $ffLicenseCached) { Copy-Item $ffLicenseCached (Join-Path $Stage 'licenses') -Force }
 Copy-Item 'README.md', 'CHANGELOG.md' $Stage -Force
+$releasePage = "https://github.com/X1wer/YTDLP-Studio/releases/tag/v$Version"
+if ($FFmpegInfo) {
+  $srcLines = foreach ($src in $FFmpegSource) { "  - $(Split-Path $src.File -Leaf)   (SHA-256: $($src.Sha))" }
+  $sourceText = @"
+FFmpeg – a bin\ffmpeg.exe és a bin\ffprobe.exe forráskódja / source code
+=========================================================================
+
+Változat / version: $($FFmpegInfo.Version), win64-gpl (static)
+Build: https://github.com/$FFmpegRepo/releases/tag/$($FFmpegInfo.Tag)
+Licenc / license: GNU GPL v3 (gpl-3.0.txt)
+
+MAGYAR
+A forrás ugyanott érhető el, ahonnan ezt a csomagot letöltötted – a YTDLP Studio $Version
+kiadási oldalán, a csomag mellett:
+  $releasePage
+$($srcLines -join "`n")
+Az első az FFmpeg forrása pontosan a build commitjánál:
+  $($FFmpegInfo.Commit)   (eredeti: https://github.com/FFmpeg/FFmpeg/tree/$($FFmpegInfo.Commit))
+A második a build teljes receptje (szkriptek, beállítások, javítások) a build commitjánál:
+  $($FFmpegInfo.Recipe)   (eredeti: https://github.com/$FFmpegRepo/tree/$($FFmpegInfo.Recipe))
+A beépített könyvtárak (pl. x264, x265, libvpx, opus, lame) forrásának tárolója és pontos
+commitja a recept scripts.d mappájában, a SCRIPT_REPO és SCRIPT_COMMIT soroknál áll.
+Ha az FFmpeget a programban frissítetted (Eszközök és frissítés), az új változatot a program
+közvetlenül az FFmpeg-Builds kiadásából töltötte le; annak forrása ott, a kiadás commitjánál érhető el.
+
+ENGLISH
+The source is available from the same place you downloaded this package – the YTDLP Studio
+$Version release page, next to the package (see the files listed above): the FFmpeg source at the
+exact commit of the build, and the complete build recipe (scripts, settings, patches) at the exact
+commit used. The repository and exact commit of every built-in library (e.g. x264, x265, libvpx,
+opus, lame) are given in the recipe's scripts.d folder (SCRIPT_REPO and SCRIPT_COMMIT lines).
+If you updated FFmpeg inside the app (Tools and updates), the new version was downloaded directly
+from the FFmpeg-Builds release; its source is available there, at that release's commit.
+"@
+} else {
+  $line = (& (Join-Path $Bin 'ffmpeg.exe') -version 2>$null | Select-Object -First 1)
+  $sourceText = "FFmpeg forrása / source: helyi (offline) build – $line`nA kiadott csomagokban a pontos forrás a kiadási oldalon: https://github.com/X1wer/YTDLP-Studio/releases`n"
+}
+$sourceText.Replace("`r`n", "`n").Replace("`n", "`r`n") | Set-Content (Join-Path $Stage 'licenses\FFmpeg-SOURCE.txt') -Encoding UTF8 -NoNewline
 foreach ($tool in 'yt-dlp', 'ffmpeg', 'deno') {
   $exe = Join-Path $Bin "$tool.exe"
   $flag = if ($tool -eq 'ffmpeg') { '-version' } else { '--version' }
@@ -257,3 +346,4 @@ Write-Host ''
 if ($published) { Write-Host "KESZ: $AppDir" -ForegroundColor Green }
 Write-Host "ZIP:  $zip ($size)" -ForegroundColor Green
 Write-Host "SHA-256: $hash"
+foreach ($src in $FFmpegSource) { Write-Host "FFmpeg-forras: $($src.File)" -ForegroundColor Green }

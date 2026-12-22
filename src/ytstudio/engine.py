@@ -241,14 +241,8 @@ def tool_version(name: str) -> str:
     code, out = run_quiet([str(path), flag], timeout=25)
     if code != 0 or not out.strip():
         return "ismeretlen"
-    first = out.strip().splitlines()[0]
-    if name in ("ffmpeg", "ffprobe"):
-        match = re.search(r"version\s+(\S+)", first)
-        return match.group(1) if match else first
-    if name == "deno":
-        match = re.search(r"deno\s+(\S+)", first)
-        return match.group(1) if match else first
-    return first.strip()
+    from .updater import parse_tool_version  # a frissítő ugyanígy olvassa, így a két érték összevethető
+    return parse_tool_version(name, out)
 
 
 # --------------------------------------------------------------------------- #

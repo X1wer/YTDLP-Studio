@@ -37,8 +37,10 @@ Hungarian**.
   retry, open the finished file or its folder; warnings and errors expand inline. Unfinished
   downloads are kept when you quit: on the next start the app asks whether to continue them (a
   partly downloaded file continues where it stopped, when possible).
-- **yt-dlp updates** from inside the app (Stable or Nightly), SHA-256 verified, with rollback to
-  the previous version.
+- **Component updates** from inside the app with one click: yt-dlp (Stable or Nightly), Deno and
+  FFmpeg, from the official GitHub releases, SHA-256 verified, test-run before replacing, with
+  rollback to the previous version. Once a week it also checks by itself whether a newer version
+  exists (it only tells you and never installs by itself; can be turned off).
 - **Adjustable size** for low vision: Settings → *Size (text and buttons)*, 100–200%; text, buttons
   and icons grow together (only sizes that fit on the screen can be chosen).
 - Light/dark theme, DPI scaling, clear error messages, detailed log.
@@ -78,6 +80,17 @@ the restart the whole window is bigger. To go back, choose *100% (normal)* there
 shows an *Unfinished downloads* bar at the top of the **Downloads** panel: **Continue** (the
 downloads start again) or **Discard** (removed from the list together with the partial files).
 
+**Updating the components:** **Tools and updates** → **Check for updates**. The app shows which
+component (yt-dlp, Deno, FFmpeg) has a newer version and how big the download is (FFmpeg is about
+200 MB). **Update** updates all of them, one after the other. Each one is downloaded from the
+official release, verified with SHA-256 and tried out before it replaces the old one (FFmpeg, for
+example, makes a one-second test video); if anything fails, the old version stays. The previous
+version is kept (for FFmpeg about 350 MB) and can be restored with the **Previous version** button
+next to it. Nothing is updated while a download is running. Once a week, at start-up, the app also
+checks by itself: if there is something newer, a bar at the top of the main window says so
+(**Show me** / **Later**); this can be turned off in the same window. When RepoShelf updates the
+app, the components in the new package (the newest at release time) take their place.
+
 ## Bot checks and “too many requests”
 
 YouTube limits how many requests it accepts from one network in a short time. After many
@@ -113,7 +126,7 @@ Requirements: Windows 10/11 x64, **Python 3.11–3.13 (64-bit)**, internet acces
 build\build_windows.cmd
 ```
 
-The script downloads the latest official **yt-dlp**, **Deno** and **FFmpeg** (BtbN win64-gpl)
+The script downloads the latest official **yt-dlp**, **Deno** and **FFmpeg** (FFmpeg-Builds win64-gpl)
 releases with SHA-256 verification, installs PyInstaller and PySide6 into a local `.build-venv`,
 runs the tests, then creates `dist\YTDLPStudio\` and
 `dist\YTDLPStudio-<version>-Windows-x64-portable.zip` (+ `.sha256`).
@@ -142,11 +155,16 @@ any Hungarian text remains visible in the English UI.
 |---|---|---|
 | YTDLP Studio | the app | MIT |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | extraction and download | Unlicense |
-| [FFmpeg](https://ffmpeg.org/) ([BtbN build](https://github.com/BtbN/FFmpeg-Builds)) | merging, converting, cutting | GPL v3 |
+| [FFmpeg](https://ffmpeg.org/) ([FFmpeg-Builds, formerly BtbN](https://github.com/FFmpeg-Builds/FFmpeg-Builds)) | merging, converting, cutting | GPL v3 |
 | [Deno](https://deno.com/) | YouTube JavaScript checks | MIT |
 | [Qt 6 / PySide6](https://doc.qt.io/qtforpython/) | user interface, preview | LGPL v3 |
 | Python 3.11 | runtime | PSF |
 | PyInstaller | packaging | GPL with bootloader exception |
 
-Full license texts are in the `licenses` folder (in the source: `docs/licenses`). The app only
-contacts the links you enter, preview images and – on request – GitHub release pages.
+Full license texts are in the `licenses` folder (in the source: `docs/licenses`). The exact source
+of the bundled FFmpeg (the FFmpeg source at the build's commit and the complete build recipe) can
+be downloaded from every release page, next to the ZIP (`FFmpeg-source-….tar.gz`,
+`FFmpeg-Builds-recipe-….tar.gz`); `licenses\FFmpeg-SOURCE.txt` describes the details. The app only
+contacts the links you enter, preview images and GitHub release pages – the latter on request and
+for the weekly update check (at start-up, at most once a week; can be turned off in **Tools and
+updates**). With these requests the app only sends its own name and version.

@@ -38,8 +38,10 @@ APK-fájlként a [Kiadások](https://github.com/X1wer/YTDLP-Studio-Android/relea
   hátralévő idő, megszakítás, újrapróbálás, kész fájl és mappa megnyitása. A be nem fejezett
   letöltések kilépéskor megmaradnak: a következő indításkor a program megkérdezi, folytassa-e
   őket (a félig letöltött fájlnál onnan folytatja, ahol abbamaradt, ha lehet).
-- **yt-dlp frissítés** a programból (Stable vagy Nightly), SHA-256 ellenőrzéssel és az előző
-  verzió visszaállításának lehetőségével.
+- **Az összetevők frissítése** a programból, egy gombnyomással: yt-dlp (Stable vagy Nightly),
+  Deno és FFmpeg, a hivatalos GitHub-kiadásokból, SHA-256 ellenőrzéssel, csere előtti
+  próbafuttatással és az előző verzió visszaállításának lehetőségével. Hetente egyszer magától is
+  megnézi, van-e újabb (csak szól, magától nem telepít; kikapcsolható).
 - **Magyar és angol felület** (Beállítások → Nyelv / Language; alapból a Windows nyelve szerint).
 - **Állítható méret** gyengénlátóknak: Beállítások → *Méret (betűk és gombok)*, 100–200%; a
   betűk, a gombok és az ikonok együtt nőnek (csak a képernyőn elférő méret választható).
@@ -93,12 +95,22 @@ Billentyűk: `Enter` – elemzés, `Ctrl+L` – linkmező, `Ctrl+Enter` – Let�
 indításkor a **Letöltések** panel tetején megjelenik a *Félbemaradt letöltések* sáv: **Folytatás**
 (a letöltések újra elindulnak) vagy **Elvetés** (törlődnek a listából, a félkész fájlokkal együtt).
 
+**Az összetevők frissítése:** **Eszközök és frissítés** → **Frissítések keresése**. A program
+megmutatja, melyik összetevőből (yt-dlp, Deno, FFmpeg) van újabb, és mekkora a letöltés (az
+FFmpeg kb. 200 MB). A **Frissítés** gomb mindet egyszerre frissíti, sorban. Mindegyiket a hivatalos
+kiadásból tölti le, SHA-256-tal ellenőrzi, és csere előtt kipróbálja (az FFmpeg például készít egy
+egy másodperces próbavideót); ha bármi nem sikerül, a régi változat marad. Az előző változat
+megmarad (az FFmpegé kb. 350 MB), és a sor melletti **Előző verzió** gombbal visszaállítható.
+Futó letöltés közben nem frissít. Hetente egyszer, induláskor magától is keres: ha talál újabbat,
+a főablak tetején szól (**Megnézem** / **Később**); ez ugyanitt kikapcsolható. Ha a RepoShelf
+frissíti a programot, az új csomagban lévő (a kiadáskor legfrissebb) összetevők kerülnek a helyükre.
+
 ## Gyakori hibák
 
 | Üzenet | Teendő |
 |---|---|
-| *Hozzáférés megtagadva (403)* / *YouTube-ellenőrzés sikertelen* | **Eszközök és frissítés** → yt-dlp frissítése (szükség esetén Nightly csatorna). |
-| *A YouTube ellenőrzést kér* (robotellenőrzés) | A program magától kivár, majd újrapróbálja (lásd lent). Ha tartósan fennáll, frissítsd a yt-dlp-t. |
+| *Hozzáférés megtagadva (403)* / *YouTube-ellenőrzés sikertelen* | **Eszközök és frissítés** → Frissítések keresése → Frissítés (szükség esetén a yt-dlp Nightly csatornája). |
+| *A YouTube ellenőrzést kér* (robotellenőrzés) | A program magától kivár, majd újrapróbálja (lásd lent). Ha tartósan fennáll, frissítsd az összetevőket. |
 | *A YouTube nem adja ki a fordított feliratot* | A videó letöltődik, csak a fordított felirat marad el. Ez a programból nem oldható meg (lásd lent) – válaszd az eredeti nyelvű vagy az automatikus feliratot. |
 | *Korhatáros videó* | Bejelentkezett böngésző sütijei szükségesek (Beállítások → Böngészősütik). |
 | *A kért formátum nem érhető el* | Válassz „Legjobb elérhető” minőséget vagy másik formátumot. |
@@ -163,7 +175,7 @@ build\build_windows.cmd
 vagy PowerShellből: `powershell -ExecutionPolicy Bypass -File build\build_windows.ps1`
 
 A szkript:
-1. letölti a legfrissebb hivatalos **yt-dlp**, **Deno** és **FFmpeg** (BtbN, win64-gpl)
+1. letölti a legfrissebb hivatalos **yt-dlp**, **Deno** és **FFmpeg** (FFmpeg-Builds, win64-gpl)
    kiadást, és SHA-256-tal ellenőrzi őket (a már letöltötteket újrahasznosítja);
 2. projektlokális `.build-venv` környezetbe telepíti a PyInstallert és a PySide6-ot;
 3. lefuttatja az automatikus teszteket (`-SkipTests` kapcsolóval kihagyható);
@@ -194,7 +206,7 @@ src/ytstudio/        forráskód
   core.py            metaadatok értelmezése, formátumválasztás, yt-dlp-argumentumok
   engine.py          elemzés, letöltés, haladás, feliratok, vágás, véglegesítés
   subtitles.py       SRT/VTT vágás és időeltolás
-  updater.py         yt-dlp frissítés (stable/nightly, SHA-256, visszaállítás)
+  updater.py         összetevők frissítése: yt-dlp, Deno, FFmpeg (SHA-256, próba, visszaállítás)
   errors.py          magyar hibamagyarázatok
   langs.py           nyelvnevek, ISO 639-2 kódok
   settings.py        portable mappák és beállítások
@@ -212,15 +224,20 @@ dist/                kész portable mappa és ZIP (build után)
 |---|---|---|
 | YTDLP Studio | a program | MIT |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | videóadatok és letöltés | Unlicense |
-| [FFmpeg](https://ffmpeg.org/) ([BtbN-build](https://github.com/BtbN/FFmpeg-Builds)) | összefűzés, konvertálás, vágás | GPL v3 |
+| [FFmpeg](https://ffmpeg.org/) ([FFmpeg-Builds, korábban BtbN](https://github.com/FFmpeg-Builds/FFmpeg-Builds)) | összefűzés, konvertálás, vágás | GPL v3 |
 | [Deno](https://deno.com/) | YouTube JavaScript-ellenőrzései | MIT |
 | [Qt 6 / PySide6](https://doc.qt.io/qtforpython/) | grafikus felület, előnézet | LGPL v3 |
 | Python 3.11 | futtatókörnyezet | PSF |
 | PyInstaller | csomagolás | GPL + bootloader-kivétel |
 
 A teljes licencszövegek és a forrásokra vonatkozó tájékoztatás a `licenses` mappában
-(forrásban: `docs/licenses`) található. A program nem küld adatot a felhasználó tudta
-nélkül: hálózati kérés csak a megadott linkekhez, az előnézeti képekhez és – kérésre – a
-GitHub kiadási oldalaihoz történik.
+(forrásban: `docs/licenses`) található. A csomagban lévő FFmpeg pontos forrása (az FFmpeg forrása
+a build commitjánál és a build teljes receptje) minden kiadás oldalán, a ZIP mellett letölthető
+(`FFmpeg-source-….tar.gz`, `FFmpeg-Builds-recipe-….tar.gz`); a részleteket a
+`licenses\FFmpeg-SOURCE.txt` írja le. A program nem küld adatot a felhasználó tudta
+nélkül: hálózati kérés csak a megadott linkekhez, az előnézeti képekhez és a GitHub kiadási
+oldalaihoz történik – ez utóbbi kérésre, valamint a heti frissítéskereséskor (induláskor, legfeljebb
+hetente egyszer; az **Eszközök és frissítés** ablakban kikapcsolható). A kéréshez a program csak a
+saját nevét és verzióját küldi.
 
 A YTDLP Studio saját kódja MIT-licencű (`LICENSE`).

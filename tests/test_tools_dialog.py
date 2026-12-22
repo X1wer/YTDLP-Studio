@@ -63,9 +63,21 @@ class ToolsDialogTest(unittest.TestCase):
 
     def open(self, **kwargs) -> ToolsDialog:
         dialog = ToolsDialog(self.settings, lambda: True, **kwargs)
+        self.addCleanup(self.dispose, dialog)
         dialog.show()
         wait_until(lambda: not dialog._busy)
         return dialog
+
+    def dispose(self, dialog: ToolsDialog) -> None:
+        """Az ablak a Qt-alkalmazás életében szűnjön meg. (A mockok hivatkozást tartanak rá; ha a program végéig
+        élne, a Python a Qt leállása után bontaná le, és a folyamat véletlenszerűen összeomlana kilépéskor.)"""
+        wait_until(lambda: not dialog._busy)
+        for mock in self.mocks:
+            mock.reset_mock()
+        dialog._busy = ""
+        dialog.close()
+        dialog.deleteLater()
+        app.processEvents()
 
     def test_one_button_checks_and_updates_all(self):
         installed = []
@@ -152,6 +164,7 @@ class ToolsDialogTest(unittest.TestCase):
         dialog._busy = ""
         dialog.reject()
         self.assertFalse(dialog.isVisible())
+        dialog.close()
 
     def test_auto_check_checkbox_saves_setting(self):
         dialog = self.open()

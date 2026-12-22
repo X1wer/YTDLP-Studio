@@ -77,6 +77,7 @@ class MainWindow(QMainWindow):
         self.log_window: LogWindow | None = None
         self._token = 0
         self._cancel: threading.Event | None = None
+        self._closing = threading.Event()  # a háttérszálak ebből tudják, hogy a program kilép
         self._bridge = _Bridge()
         self._bridge.analysisDone.connect(self._analysis_done)
         self._bridge.analysisFailed.connect(self._analysis_failed)
@@ -1406,13 +1407,16 @@ class MainWindow(QMainWindow):
     def _start_update_check(self) -> None:
         channel = self.settings.ytdlp_channel
         bridge = self._bridge
+        closing = self._closing
 
         def work():
             results = updater.fetch_all(channel)
             versions = {key: engine.tool_version(key) for key in updater.ORDER}
+            if closing.is_set():  # közben kiléptek: a bezáródó ablaknak már nem jelez
+                return
             try:
                 bridge.updatesChecked.emit(results, versions)
-            except RuntimeError:  # közben bezárták a programot
+            except RuntimeError:
                 pass
 
         threading.Thread(target=work, daemon=True).start()
@@ -1520,6 +1524,7 @@ class MainWindow(QMainWindow):
         self.settings.splitter_state = bytes(self.splitter.saveState().toBase64()).decode()
         self.settings.save()
         self.manager.shutdown()
+        self._closing.set()
         event.accept()
         if getattr(self, "_restart_after_close", False):
             from .app import restart

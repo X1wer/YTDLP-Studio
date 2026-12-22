@@ -34,9 +34,13 @@ Hungarian**.
   precise cut; subtitle timing is adjusted too.
 - **Playlists and channels**: list view with selection, search, subfolder and numbering.
 - **Download queue**: “Download now” or “Add to queue”; progress, speed, time left, cancel,
-  retry, open the finished file or its folder; warnings and errors expand inline.
+  retry, open the finished file or its folder; warnings and errors expand inline. Unfinished
+  downloads are kept when you quit: on the next start the app asks whether to continue them (a
+  partly downloaded file continues where it stopped, when possible).
 - **yt-dlp updates** from inside the app (Stable or Nightly), SHA-256 verified, with rollback to
   the previous version.
+- **Adjustable size** for low vision: Settings → *Size (text and buttons)*, 100–200%; text, buttons
+  and icons grow together (only sizes that fit on the screen can be chosen).
 - Light/dark theme, DPI scaling, clear error messages, detailed log.
 - **Portable**: no Python, FFmpeg or other installation needed; runs from a USB drive and keeps
   its settings in its own `data` folder. No ads, tracking or telemetry.
@@ -66,6 +70,13 @@ Hungarian**.
 7. Open the finished file (▶) or its folder in the **Downloads** panel on the right.
 
 Shortcuts: `Enter` – analyze, `Ctrl+L` – link field, `Ctrl+Enter` – download now, `F5` – analyze again.
+
+**Bigger text and buttons:** **Settings** → *Size (text and buttons)* → e.g. *150%* → **Save**; after
+the restart the whole window is bigger. To go back, choose *100% (normal)* there.
+
+**Unfinished downloads:** if you quit during a download or with queued downloads, the next start
+shows an *Unfinished downloads* bar at the top of the **Downloads** panel: **Continue** (the
+downloads start again) or **Discard** (removed from the list together with the partial files).
 
 ## Bot checks and “too many requests”
 

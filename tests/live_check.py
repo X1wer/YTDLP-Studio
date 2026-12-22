@@ -41,6 +41,18 @@ def probe(path: Path) -> dict:
     return json.loads(out.stdout)
 
 
+# Az FFmpeg 2026 decemberi változatai az MKV-ba az ISO 639-2/B kódot írják (pl. „ger”), a korábbiak a /T kódot
+# („deu”). Mindkettő ugyanazt a nyelvet jelöli; az ellenőrzés a /T alakra egységesít.
+_ISO639_B_TO_T = {"ger": "deu", "fre": "fra", "dut": "nld", "cze": "ces", "slo": "slk", "rum": "ron", "gre": "ell",
+                  "chi": "zho", "per": "fas", "alb": "sqi", "arm": "hye", "baq": "eus", "geo": "kat", "ice": "isl",
+                  "mac": "mkd", "may": "msa", "bur": "mya", "tib": "bod", "wel": "cym", "mao": "mri"}
+
+
+def stream_languages(path: Path, kind: str) -> list[str]:
+    return [_ISO639_B_TO_T.get(code, code) for code in
+            (s.get("tags", {}).get("language") for s in probe(path)["streams"] if s["codec_type"] == kind)]
+
+
 def check(name: str):
     def wrap(func):
         started = time.monotonic()
@@ -100,7 +112,7 @@ def run(dest: Path) -> None:
         opts = DownloadOptions(url=ZOO, dest=str(dest), container="mkv", subtitles=subs, embed_subtitles=True,
                                subtitle_format="srt", duration=info.duration)
         f = engine.DownloadTask(opts, "live4").run().main_file
-        langs = sorted(s.get("tags", {}).get("language") for s in probe(f)["streams"] if s["codec_type"] == "subtitle")
+        langs = sorted(stream_languages(f, "subtitle"))
         assert langs == ["deu", "eng"], langs
         return f"{f.name}: feliratsávok {langs}"
 
@@ -138,7 +150,7 @@ def run(dest: Path) -> None:
                                audio_selectors=[tracks["de"].selector, tracks["es"].selector],
                                audio_languages=["de", "es"], embed_thumbnail=False)
         f = engine.DownloadTask(opts, "live7").run().main_file
-        langs = [s.get("tags", {}).get("language") for s in probe(f)["streams"] if s["codec_type"] == "audio"]
+        langs = stream_languages(f, "audio")
         f.unlink()
         assert f.suffix == ".mkv" and langs == ["deu", "spa"], langs
         return f"hangsávok: {langs}"
@@ -152,10 +164,13 @@ def run(dest: Path) -> None:
     @check("Megszakítás 4K letöltés közben, folyamatok leállnak")
     def _():
         def count():
-            out = subprocess.run(["tasklist"], capture_output=True, text=True).stdout.lower()
+            out = subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout.lower()
             return out.count("yt-dlp.exe"), out.count("ffmpeg.exe")
+        # Saját almappa: egy korábbi, sikertelen lépés munkamappája (újrapróbáláshoz szándékosan megmarad)
+        # nem zavarhatja a takarítás ellenőrzését.
+        folder = dest / "megszakitas"
         before = count()
-        task = engine.DownloadTask(DownloadOptions(url=BBB, dest=str(dest), quality="2160", container="mkv"), "live8")
+        task = engine.DownloadTask(DownloadOptions(url=BBB, dest=str(folder), quality="2160", container="mkv"), "live8")
         states = []
         thread = threading.Thread(target=lambda: states.append(_run_catch(task)))
         thread.start()
@@ -166,9 +181,9 @@ def run(dest: Path) -> None:
         thread.join(15)
         time.sleep(1)
         after = count()
-        engine.cleanup_workdir(dest, "live8")
+        engine.cleanup_workdir(folder, "live8")
         assert states == ["cancelled"] and after == before, (states, before, after)
-        assert not (dest / engine.TEMP_DIR_NAME).exists()
+        assert not (folder / engine.TEMP_DIR_NAME).exists(), "az ideiglenes mappa megmaradt"
         return "leállt, nincs árva yt-dlp/ffmpeg, ideiglenes fájlok törölve"
 
     @check("Unicode / ékezetes mentési mappa")

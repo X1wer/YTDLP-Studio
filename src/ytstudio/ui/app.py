@@ -1,6 +1,7 @@
 """Az alkalmazás indítása: DPI, betűtípus, téma, hibakezelés."""
 from __future__ import annotations
 
+import os
 import sys
 import traceback
 
@@ -10,9 +11,46 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from ..i18n import tr
 from .. import APP_ID, APP_NAME, __version__, i18n
-from ..settings import Settings
+from ..settings import UI_SCALES, Settings
 from . import theme
 from .logbus import log
+
+# A főablak legkisebb kényelmesen használható mérete logikai pontban (a képernyő szabad területe, a címsorral
+# együtt; a tartalom görgethető). Ennél kisebb helyre vezető nagyítást a Beállítások nem kínál fel.
+MIN_USABLE_WIDTH = 720
+MIN_USABLE_HEIGHT = 500
+
+
+_applied_scale: int | None = None
+
+
+def apply_ui_scale(percent: int) -> float:
+    """A teljes felület nagyítása (betűk, gombok, ikonok együtt); a QApplication létrehozása előtt kell hívni.
+
+    A Qt a ``QT_SCALE_FACTOR`` értékét a Windows saját nagyítására szorozza rá; a ``create_app`` a
+    QApplication létrehozása után törli, hogy a programból indított folyamatok (pl. a kész videót megnyitó
+    lejátszó) ne örököljék.
+    """
+    global _applied_scale
+    _applied_scale = percent if percent in UI_SCALES else 100
+    os.environ["QT_SCALE_FACTOR"] = f"{_applied_scale / 100:g}"
+    return _applied_scale / 100
+
+
+def current_ui_scale() -> int:
+    """A futó folyamat nagyítása százalékban."""
+    if _applied_scale is not None:
+        return _applied_scale
+    try:
+        return round(float(os.environ.get("QT_SCALE_FACTOR") or 1) * 100)
+    except ValueError:
+        return 100
+
+
+def ui_scale_fits(percent: int, available_width: int, available_height: int, current: int | None = None) -> bool:
+    """Elfér-e a főablak a képernyőn ``percent`` nagyítással (a méretek a mostani nagyítás logikai pontjai)."""
+    ratio = (current or current_ui_scale()) / percent
+    return available_width * ratio >= MIN_USABLE_WIDTH and available_height * ratio >= MIN_USABLE_HEIGHT
 
 
 def _excepthook(exc_type, exc, tb) -> None:
@@ -34,6 +72,9 @@ def create_app(argv: list[str] | None = None) -> QApplication:
             pass
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication.instance() or QApplication(argv if argv is not None else sys.argv)
+    if _applied_scale is not None:
+        # A Qt induláskor beolvasta; a gyerekfolyamatok (lejátszó, Intéző, újraindítás) ne örököljék.
+        os.environ.pop("QT_SCALE_FACTOR", None)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     app.setOrganizationName(APP_ID)
@@ -58,8 +99,9 @@ def selftest(output: str) -> int:
                     "frozen": bool(getattr(sys, "frozen", False)), "app_dir": str(app_dir())}
     code = 1
     try:
-        app = create_app([sys.argv[0]])
         settings = Settings.load()
+        result["ui_scale"] = round(apply_ui_scale(settings.ui_scale) * 100)
+        app = create_app([sys.argv[0]])
         result["language"] = apply_language(app, settings.language)
         theme.manager.apply(settings.theme)
         from .main_window import MainWindow
@@ -69,6 +111,11 @@ def selftest(output: str) -> int:
         app.exec()
         result["window"] = {"shown": True, "width": window.width(), "height": window.height(),
                             "dpr": window.devicePixelRatioF()}
+        available = window.screen().availableGeometry()
+        result["window"]["screen"] = [available.width(), available.height()]
+        result["window"]["fits"] = (window.frameGeometry().width() <= available.width()
+                                    and window.frameGeometry().height() <= available.height())
+        result["child_env_clean"] = "QT_SCALE_FACTOR" not in os.environ
         result["tools"] = {name: engine.tool_version(name) for name in ("yt-dlp", "ffmpeg", "ffprobe", "deno")}
         try:
             from PySide6 import QtMultimedia  # noqa: F401
@@ -108,9 +155,10 @@ def run() -> int:
         index = sys.argv.index("--selftest")
         target = sys.argv[index + 1] if len(sys.argv) > index + 1 else "selftest.json"
         return selftest(target)
+    settings = Settings.load()
+    apply_ui_scale(settings.ui_scale)
     app = create_app()
     sys.excepthook = _excepthook
-    settings = Settings.load()
     apply_language(app, settings.language)
     theme.manager.apply(settings.theme)
     try:
@@ -121,6 +169,7 @@ def run() -> int:
     from .main_window import MainWindow
     window = MainWindow(settings)
     log(f"{APP_NAME} {__version__} elindult.")
+    window.restore_queue()
     window.show()
     theme.set_dark_title_bar(window, theme.manager.dark)
     return app.exec()

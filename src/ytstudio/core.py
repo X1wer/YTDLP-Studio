@@ -5,7 +5,7 @@ a felhasználói bevitel pedig ellenőrzött (URL, időpontok, nyelvkódok).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 import re
@@ -588,6 +588,53 @@ class DownloadOptions:
 
     def with_changes(self, **kwargs) -> "DownloadOptions":
         return replace(self, **kwargs)
+
+
+_OPTIONAL_NUMBERS = ("start", "end", "duration")
+
+
+def options_to_dict(opts: DownloadOptions) -> dict:
+    """Letöltési beállítás JSON-ba írható alakban (pl. a letöltési sor mentéséhez)."""
+    return asdict(opts)
+
+
+def options_from_dict(data: dict) -> DownloadOptions:
+    """Mentett letöltési beállítás visszaolvasása; csak az ismert, helyes típusú mezőket veszi át, és ellenőriz.
+
+    Hibás adatnál ``ValueError``-t ad. A már nem létező elemzésfájlra (``info_json``) mutató hivatkozást elhagyja.
+    """
+    if not isinstance(data, dict):
+        raise ValueError(tr("Hibás letöltési adat."))
+    defaults = DownloadOptions(url="", dest="")
+    values: dict = {}
+    for f in fields(DownloadOptions):
+        if f.name not in data:
+            continue
+        value, current = data[f.name], getattr(defaults, f.name)
+        if f.name == "subtitles":
+            subs = []
+            for item in value if isinstance(value, list) else []:
+                if (isinstance(item, dict) and isinstance(item.get("language"), str)
+                        and item.get("kind") in ("manual", "auto", "translated")):
+                    subs.append(Subtitle(item["language"], item["kind"], str(item.get("name") or ""),
+                                         str(item.get("source") or "")))
+            values[f.name] = subs
+        elif f.name in _OPTIONAL_NUMBERS:
+            if value is None or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+                values[f.name] = None if value is None else float(value)
+        elif isinstance(current, bool):
+            if isinstance(value, bool):
+                values[f.name] = value
+        elif isinstance(current, list):
+            if isinstance(value, list) and all(isinstance(v, str) for v in value):
+                values[f.name] = list(value)[:50]
+        elif isinstance(value, str):
+            values[f.name] = value
+    if values.get("info_json") and not Path(values["info_json"]).is_file():
+        values["info_json"] = ""
+    opts = DownloadOptions(**{"url": "", "dest": "", **values})
+    opts.validate(create_dest=False)
+    return opts
 
 
 # --------------------------------------------------------------------------- #

@@ -4,6 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 import itertools
+import json
+import os
+import re
 import threading
 import time
 import uuid
@@ -18,9 +21,10 @@ from ..i18n import N_, tr
 from . import icons, theme
 from .logbus import log
 from .widgets import Banner, Card, button, label
-from ..core import DownloadOptions, fmt_duration, fmt_size
+from ..core import DownloadOptions, fmt_duration, fmt_size, options_from_dict, options_to_dict
 from ..engine import Cancelled, DownloadResult, DownloadTask, OperationError, Progress, cleanup_workdir
 from ..errors import FriendlyError, explain
+from ..settings import data_dir
 
 STATUS_TEXT = {"queued": N_("Várakozik"), "running": N_("Folyamatban"), "done": N_("Kész"),
                "error": N_("Sikertelen"), "cancelled": N_("Megszakítva"), "paused": N_("Szüneteltetve")}
@@ -45,6 +49,8 @@ class Job:
     started: float = 0.0
     finished: float = 0.0
     task: DownloadTask | None = None
+    thread: threading.Thread | None = None
+    restored: bool = False          # az előző futásból visszatöltve, még nem indult újra
 
     @property
     def summary(self) -> str:
@@ -88,6 +94,15 @@ class Job:
 
 COOLDOWN_SECONDS = 15 * 60
 MAX_AUTO_RETRIES = 1
+QUEUE_FILE_VERSION = 1
+MAX_SAVED_JOBS = 500
+# A mentett elemzés letöltési linkjei kb. 6 óra után lejárnak; ennél régebbit visszaállításkor nem használunk.
+RESTORED_INFO_MAX_AGE = 5 * 3600
+
+
+def queue_path() -> Path:
+    """A be nem fejezett letöltések mentése (a ``data`` mappában)."""
+    return data_dir() / "queue.json"
 
 
 class DownloadManager(QObject):
@@ -114,6 +129,114 @@ class DownloadManager(QObject):
         self._ids = itertools.count(1)
         self._progress.connect(self._on_progress)
         self._finished.connect(self._on_finished)
+        # Ha meg van adva, a be nem fejezett letöltések ide mentődnek (a program indításakor kapcsolja be).
+        self.queue_file: Path | None = None
+
+    # -- mentés és visszaállítás ----------------------------------------------- #
+    def save_queue(self) -> bool:
+        """A be nem fejezett letöltések mentése, hogy a következő indításkor folytathatók legyenek.
+
+        A várakozó és a futó letöltés „várakozó”-ként, a sikertelen a hibájával kerül a fájlba; a kész és a
+        felhasználó által megszakított nem. Üres sornál a fájl törlődik.
+        """
+        if self.queue_file is None:
+            return False
+        entries = []
+        for job in self.jobs:
+            if job.status in ("queued", "running", "paused"):
+                status = "queued"
+            elif job.status == "error":
+                status = "error"
+            else:
+                continue
+            entry = {"title": job.title, "key": job.key, "status": status, "auto_retries": job.auto_retries,
+                     "options": options_to_dict(job.options)}
+            if status == "error" and job.error is not None:
+                entry["error"] = {"title": job.error.title, "message": job.error.message,
+                                  "retryable": job.error.retryable, "kind": job.error.kind}
+                entry["details"] = job.details[-20000:]
+            entries.append(entry)
+        path = self.queue_file
+        try:
+            if not entries:
+                path.unlink(missing_ok=True)
+                return True
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"version": QUEUE_FILE_VERSION, "saved": time.time(),
+                                       "jobs": entries[:MAX_SAVED_JOBS]}, ensure_ascii=False, indent=1),
+                           encoding="utf-8")
+            os.replace(tmp, path)
+            return True
+        except OSError as exc:
+            log(tr("A letöltési sort nem sikerült menteni: {error}").format(error=exc))
+            return False
+
+    def restore_queue(self) -> int:
+        """Az előző futásból megmaradt letöltések visszatöltése.
+
+        A várakozók nem indulnak el maguktól: a sor szünetel, amíg a felhasználó nem folytatja (vagy el nem
+        veti) őket. A visszatöltött várakozók számát adja vissza.
+        """
+        if self.queue_file is None:
+            return 0
+        try:
+            data = json.loads(self.queue_file.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            return 0
+        except (OSError, ValueError) as exc:
+            log(tr("A mentett letöltési sor nem olvasható, kimarad: {error}").format(error=exc))
+            return 0
+        entries = data.get("jobs") if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            return 0
+        info_folder = (data_dir() / "cache" / "info").resolve()
+        waiting = 0
+        for entry in entries[:MAX_SAVED_JOBS]:
+            try:
+                if not isinstance(entry, dict):
+                    raise ValueError(tr("Hibás letöltési adat."))
+                opts = options_from_dict(entry.get("options"))
+            except (ValueError, TypeError) as exc:
+                log(tr("Egy mentett letöltés hibás, kimarad: {error}").format(error=exc))
+                continue
+            if opts.info_json:
+                info = Path(opts.info_json).resolve()
+                try:
+                    stale = info.parent != info_folder or time.time() - info.stat().st_mtime > RESTORED_INFO_MAX_AGE
+                except OSError:
+                    stale = True
+                if stale:
+                    opts = opts.with_changes(info_json="")
+            title = entry.get("title") if isinstance(entry.get("title"), str) else ""
+            job = Job(next(self._ids), opts, title or opts.title or opts.url, restored=True)
+            key = entry.get("key")
+            if isinstance(key, str) and re.fullmatch(r"[0-9a-f]{8}", key):
+                job.key = key  # a részben letöltött fájlok ugyanabban a munkamappában vannak
+            retries = entry.get("auto_retries")
+            job.auto_retries = retries if isinstance(retries, int) and not isinstance(retries, bool) else 0
+            if entry.get("status") == "error":
+                error = entry.get("error") if isinstance(entry.get("error"), dict) else {}
+                job.status = "error"
+                job.error = FriendlyError(str(error.get("title") or tr("ismeretlen hiba")), str(error.get("message") or ""),
+                                          bool(error.get("retryable", True)), str(error.get("kind") or ""))
+                job.details = str(entry.get("details") or "")
+            else:
+                job.status = "queued"
+                job.note = tr("az előző alkalomról maradt")
+                waiting += 1
+            self.jobs.append(job)
+            self.jobAdded.emit(job)
+        if waiting:
+            self.paused = True
+        log(tr("Visszatöltve az előző alkalomról: {n} letöltés.").format(n=len([j for j in self.jobs if j.restored])))
+        return waiting
+
+    def discard_restored(self) -> None:
+        """Az előző alkalomról visszatöltött, azóta el nem indított letöltések elvetése."""
+        for job in [j for j in self.jobs if j.restored and j.status in ("queued", "error")]:
+            self.remove(job)
+        self.save_queue()
 
     # -- lekérdezés -------------------------------------------------------- #
     def running(self) -> list[Job]:
@@ -139,6 +262,7 @@ class DownloadManager(QObject):
         self.jobAdded.emit(job)
         log(tr("Sorba állítva: {title} ({summary})").format(title=job.title, summary=job.summary))
         self.schedule()
+        self.save_queue()
         return job
 
     def in_cooldown(self) -> bool:
@@ -180,6 +304,7 @@ class DownloadManager(QObject):
     def _start(self, job: Job) -> None:
         job.status = "running"
         job.note = ""
+        job.restored = False
         job.started = time.time()
         job.error, job.details, job.warnings, job.files = None, "", [], []
         job.progress = Progress(stage="starting", text=tr("Indítás…"))
@@ -200,7 +325,8 @@ class DownloadManager(QObject):
             except Exception as exc:  # noqa: BLE001 - minden hiba a felületen jelenjen meg
                 self._finished.emit(job, "error", OperationError(explain(str(exc)), repr(exc)))
 
-        threading.Thread(target=work, name=f"job-{job.id}", daemon=True).start()
+        job.thread = threading.Thread(target=work, name=f"job-{job.id}", daemon=True)
+        job.thread.start()
 
     def _on_progress(self, job: Job, progress: Progress) -> None:
         if job.status == "running":
@@ -242,6 +368,7 @@ class DownloadManager(QObject):
         self.jobChanged.emit(job)
         self.jobFinished.emit(job)
         self.schedule()
+        self.save_queue()
 
     def cancel(self, job: Job) -> None:
         if job.status == "running" and job.task is not None:
@@ -251,6 +378,7 @@ class DownloadManager(QObject):
         elif job.status == "queued":
             job.status = "cancelled"
             self.jobChanged.emit(job)
+            self.save_queue()
 
     def retry(self, job: Job) -> None:
         if job.status in ("error", "cancelled"):
@@ -259,6 +387,7 @@ class DownloadManager(QObject):
             job.progress = Progress()
             self.jobChanged.emit(job)
             self.schedule()
+            self.save_queue()
 
     def remove(self, job: Job) -> None:
         if job.status == "running":
@@ -268,6 +397,7 @@ class DownloadManager(QObject):
             self.jobRemoved.emit(job)
         if job.status != "running":
             self._cleanup_later(job)
+        self.save_queue()
 
     @staticmethod
     def _cleanup_later(job: Job) -> None:
@@ -284,6 +414,7 @@ class DownloadManager(QObject):
             job.progress = Progress()
             self.jobChanged.emit(job)
         self.schedule()
+        self.save_queue()
 
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
@@ -291,15 +422,24 @@ class DownloadManager(QObject):
             self.schedule()
 
     def shutdown(self) -> None:
-        """Kilépéskor: futó feladatok leállítása, ideiglenes fájlok törlése."""
+        """Kilépéskor: a be nem fejezett letöltések mentése, a futók leállítása, ideiglenes fájlok törlése.
+
+        A mentett letöltések munkamappája (a részben letöltött fájlokkal) megmarad, hogy a következő
+        indításkor onnan folytatódhasson; a többié törlődik.
+        """
+        kept = set()
+        if self.queue_file is not None and self.save_queue():
+            kept = {job.key for job in self.jobs if job.status in ("queued", "running", "paused", "error")}
         for job in self.jobs:
             if job.status == "running" and job.task is not None:
                 job.task.cancel()
+        # A háttérszálak végét figyeli: a befejezést jelző Qt-jelzés itt (eseményhurok nélkül) nem érkezne meg.
         deadline = time.time() + 8
-        while any(j.task is not None for j in self.jobs) and time.time() < deadline:
+        while any(j.task is not None and j.thread is not None and j.thread.is_alive() for j in self.jobs) \
+                and time.time() < deadline:
             time.sleep(0.1)
         for job in self.jobs:
-            if job.status != "done":
+            if job.status != "done" and job.key not in kept:
                 cleanup_workdir(Path(job.options.dest), job.key)
 
 
@@ -645,6 +785,10 @@ class QueuePanel(Card):
         self.cooldown = Banner(actions_below=True)
         self.cooldown.close_button.hide()
         self.body.addWidget(self.cooldown)
+        # Az előző alkalomról megmaradt letöltések: a felhasználó dönti el, folytatja-e őket.
+        self.restored = Banner(actions_below=True)
+        self.restored.close_button.hide()
+        self.body.addWidget(self.restored)
         self.body.addWidget(self.view, 1)
         self.empty = QWidget()
         self.empty.setObjectName("transparent")
@@ -707,7 +851,32 @@ class QueuePanel(Card):
                for j in self.manager.jobs):
             self.view.viewport().update()
 
+    def show_restored(self, waiting: int) -> None:
+        """Sáv a visszatöltött (az előző alkalomról megmaradt) letöltésekhez; addig a sor szünetel."""
+        if waiting <= 0:
+            return
+        self.pause.setChecked(True)
+        self.restored.show_message(
+            "info", tr("Félbemaradt letöltések"),
+            tr("A legutóbbi alkalomról {n} letöltés maradt a sorban. Folytatod őket?").format(n=waiting),
+            [(tr("Folytatás"), self.resume_restored), (tr("Elvetés"), self.discard_restored)])
+        first = self.restored.actions.itemAt(0).widget() if self.restored.actions.count() else None
+        if first is not None:
+            first.setProperty("variant", "primary")
+            theme.refresh_style(first)
+
+    def resume_restored(self) -> None:
+        self.restored.hide()
+        self.pause.setChecked(False)
+
+    def discard_restored(self) -> None:
+        self.restored.hide()
+        self.manager.discard_restored()
+        self.pause.setChecked(False)
+
     def _toggle_pause(self, paused: bool) -> None:
+        if not paused:
+            self.restored.hide()  # a sor folytatása a visszatöltött letöltéseket is elindítja
         self.manager.set_paused(paused)
         from .widgets import set_icon
         set_icon(self.pause, "play" if paused else "pause", "accent" if paused else "muted")

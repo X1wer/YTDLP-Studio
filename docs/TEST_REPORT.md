@@ -1,5 +1,24 @@
 # YTDLP Studio – tesztjelentés
 
+## 0.4.0 kiegészítés (2026-12-21) – állítható méret, megmaradó letöltési sor, szabványos ZIP
+
+| Ellenőrzés | Eredmény |
+|---|---|
+| Automatikus tesztek | ✅ **78/78** (15 új: `test_scale.py`, `test_queue_persist.py`), a forrásból és a buildben is (`QT_QPA_PLATFORM=offscreen`) |
+| Build (Windows PowerShell 5.1, Python 3.11.9, PyInstaller 6.22.3, yt-dlp 2026.12.12, Deno 2.9.9, FFmpeg N-130505 2026-12-21) | ✅ ZIP 239 MB, 142 fájl, mind `YTDLPStudio/…` alakú `/` útvonallal (a 0.3.0-s helyi buildben `\` volt); a Windows `Expand-Archive` mind a 142-t kibontja |
+| A kész EXE önellenőrzése (`--selftest`, 150%, angol, virtuális Full HD képernyő) | ✅ nagyítás 1,5×, az ablak (1264×680) elfér a 1280×720 logikai területen, a nagyítás nem öröklődik a gyerekfolyamatokra, mind a 4 eszköz megvan |
+| Méret 100/150/200% (forrásból, virtuális Full HD) | ✅ az ablak mindháromnál elfér; 1366×768-as képernyőn csak 100% és 125% választható (teszt) |
+| Képernyőképek (valódi betűkkel, rejtett ablakból) | ✅ főablak 150%-on, Beállítások ablak, *Félbemaradt letöltések* sáv magyarul (100%) és angolul (125%) |
+| Valós próba: letöltés közben kilépés → újraindítás → Folytatás (BBB, M4A) | ✅ kilépés 0,1 s alatt (eddig akár 8 s), a félkész `.part` fájl megmaradt, visszatöltve ugyanazzal a munkamappával, szüneteltetett sorral és sávval; folytatás után kész, a sorfájl és a munkamappa törlődött |
+| Élő hálózati próba (`tests/live_check.py`) | ✅ **11/12**, 0 hiba, 1 külső (a YouTube az automatikusan fordított feliratot 429-cel elutasítja – ismert) |
+| Második monitorra visszaállított ablak | ⚠️ a logika a visszaállított hely szerinti képernyőhöz igazít; a próbakörnyezet ezt nem utánozza hűen, valódi második monitoron nem ellenőrzött |
+| Valódi képernyőn, kattintással végzett próba | ❌ nem történt (a felhasználó gépén nem vettem el a fókuszt); a felület képernyőképekkel és Qt-tesztekkel ellenőrizve |
+
+Megjegyzés: az első élő próba (a régi teszttel) 3 hibát adott, egyik sem programhiba: az új FFmpeg a
+németet `ger` kóddal írja az MKV-ba (`deu` helyett, mindkettő helyes); egy átmeneti hálózati időtúllépés;
+és a megszakítás ellenőrzését egy korábbi sikertelen lépés (szándékosan megtartott) munkamappája
+zavarta. A teszt most mindkét nyelvkódot elfogadja, és a megszakítást külön mappában ellenőrzi.
+
 ## 0.3.1 kiegészítés (2026-11-09) – feliratvágás
 
 | Ellenőrzés | Eredmény |

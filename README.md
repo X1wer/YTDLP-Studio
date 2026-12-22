@@ -35,10 +35,14 @@ APK-fájlként a [Kiadások](https://github.com/X1wer/YTDLP-Studio-Android/relea
 - **Lejátszási listák és csatornák**: listanézet kijelöléssel, kereséssel, almappával és
   sorszámozással.
 - **Letöltési sor**: „Letöltés most” vagy „Hozzáadás a sorhoz”; haladás, sebesség,
-  hátralévő idő, megszakítás, újrapróbálás, kész fájl és mappa megnyitása.
+  hátralévő idő, megszakítás, újrapróbálás, kész fájl és mappa megnyitása. A be nem fejezett
+  letöltések kilépéskor megmaradnak: a következő indításkor a program megkérdezi, folytassa-e
+  őket (a félig letöltött fájlnál onnan folytatja, ahol abbamaradt, ha lehet).
 - **yt-dlp frissítés** a programból (Stable vagy Nightly), SHA-256 ellenőrzéssel és az előző
   verzió visszaállításának lehetőségével.
 - **Magyar és angol felület** (Beállítások → Nyelv / Language; alapból a Windows nyelve szerint).
+- **Állítható méret** gyengénlátóknak: Beállítások → *Méret (betűk és gombok)*, 100–200%; a
+  betűk, a gombok és az ikonok együtt nőnek (csak a képernyőn elférő méret választható).
 - Világos/sötét téma, DPI-skálázás, érthető hibaüzenetek, részletes napló.
 - **Portable**: nem kell Python, FFmpeg vagy más telepítés; USB-meghajtóról is fut, a
   beállításokat a saját `data` mappájába menti. Nincs reklám, követőkód vagy telemetria.
@@ -81,6 +85,13 @@ README.md, CHANGELOG.md, VERSIONS.txt
 
 Billentyűk: `Enter` – elemzés, `Ctrl+L` – linkmező, `Ctrl+Enter` – Letöltés most,
 `F5` – újraelemzés.
+
+**Nagyobb betűk és gombok:** **Beállítások** → *Méret (betűk és gombok)* → pl. *150%* →
+**Mentés**, majd az újraindítás után az egész ablak nagyobb. Visszaállítás ugyanitt: *100% (normál)*.
+
+**Félbemaradt letöltések:** ha letöltés közben vagy várakozó letöltésekkel lépsz ki, a következő
+indításkor a **Letöltések** panel tetején megjelenik a *Félbemaradt letöltések* sáv: **Folytatás**
+(a letöltések újra elindulnak) vagy **Elvetés** (törlődnek a listából, a félkész fájlokkal együtt).
 
 ## Gyakori hibák
 

@@ -212,8 +212,27 @@ $versions['Build ideje'] = (Get-Date -Format 'yyyy-MM-dd HH:mm')
 $zip = Join-Path $Dist "YTDLPStudio-$Version-Windows-x64-portable.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Write-Host 'ZIP keszitese...' -ForegroundColor Cyan
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($Stage, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+# A bejegyzésnevekben '/' álljon (ZIP-szabvány): a Windows PowerShell 5.1 CreateFromDirectory-ja '\'-t írna,
+# amit nem minden kicsomagoló ért. Az eredmény ugyanaz a szerkezet: egy YTDLPStudio/ főmappa.
+$stream = [System.IO.File]::Open($zip, [System.IO.FileMode]::CreateNew)
+try {
+  $archive = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+  try {
+    $base = (Resolve-Path -LiteralPath $StageRoot).Path.TrimEnd('\') + '\'
+    foreach ($file in Get-ChildItem -LiteralPath $Stage -Recurse -File -Force | Sort-Object FullName) {
+      $entryName = $file.FullName.Substring($base.Length).Replace('\', '/')
+      [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+  } finally { $archive.Dispose() }
+} finally { $stream.Dispose() }
+$check = [System.IO.Compression.ZipFile]::OpenRead($zip)
+try {
+  $bad = @($check.Entries | Where-Object { $_.FullName.Contains('\') -or -not $_.FullName.StartsWith('YTDLPStudio/') })
+  if ($bad.Count -gt 0) { throw "Hibas ZIP-bejegyzesnev: $($bad[0].FullName)" }
+  if (-not ($check.Entries | Where-Object { $_.FullName -eq 'YTDLPStudio/YTDLPStudio.exe' })) { throw 'A ZIP-bol hianyzik a YTDLPStudio.exe' }
+  Write-Host "  $($check.Entries.Count) fajl, szabvanyos '/' utvonalakkal" -ForegroundColor Green
+} finally { $check.Dispose() }
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
 "$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ASCII
 

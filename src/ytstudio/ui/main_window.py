@@ -113,7 +113,14 @@ class MainWindow(QMainWindow):
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(12)
         self.stack = QStackedWidget()
-        self.stack.addWidget(self._build_empty_state())
+        # Görgethető, hogy nagyított felületnél vagy alacsony képernyőn se nőjön túl az ablak legkisebb magassága.
+        empty_scroll = QScrollArea()
+        empty_scroll.setObjectName("workspaceScroll")
+        empty_scroll.setWidgetResizable(True)
+        empty_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        empty_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        empty_scroll.setWidget(self._build_empty_state())
+        self.stack.addWidget(empty_scroll)
         self.scroll = QScrollArea()
         self.scroll.setObjectName("workspaceScroll")
         self.scroll.setWidgetResizable(True)
@@ -1358,10 +1365,17 @@ class MainWindow(QMainWindow):
             self.pl_sub_langs.setText(", ".join(self.settings.preferred_sub_langs))
             self.pl_audio_lang.set_value(self.settings.preferred_audio_lang)
             self._update_summary()
-            if getattr(dialog, "language_changed", False):
-                answer = QMessageBox.question(
-                    self, "Nyelv / Language",
-                    tr("A nyelv a program újraindítása után változik. Újraindítod most?"))
+            language_changed = getattr(dialog, "language_changed", False)
+            scale_changed = getattr(dialog, "scale_changed", False)
+            if language_changed or scale_changed:
+                if language_changed and scale_changed:
+                    title, text = tr("Beállítások"), tr("A változások a program újraindítása után lépnek életbe. "
+                                                        "Újraindítod most?")
+                elif language_changed:
+                    title, text = "Nyelv / Language", tr("A nyelv a program újraindítása után változik. Újraindítod most?")
+                else:
+                    title, text = tr("Méret"), tr("Az új méret a program újraindítása után lép életbe. Újraindítod most?")
+                answer = QMessageBox.question(self, title, text)
                 if answer == QMessageBox.StandardButton.Yes:
                     self._restart_after_close = True
                     self.close()
@@ -1393,15 +1407,48 @@ class MainWindow(QMainWindow):
 
     def _restore_geometry(self) -> None:
         geometry = self.settings.window_geometry
+        restored = False
         if geometry:
             try:
-                self.restoreGeometry(QByteArray.fromBase64(geometry.encode()))
+                restored = bool(self.restoreGeometry(QByteArray.fromBase64(geometry.encode())))
             except Exception:  # noqa: BLE001
-                pass
-        else:
+                restored = False
+        if not restored:
             self.resize(1320, 880)
+        self._fit_to_screen(center=not restored)
         if self.settings.splitter_state:
             self.splitter.restoreState(QByteArray.fromBase64(self.settings.splitter_state.encode()))
+
+    def restore_queue(self) -> None:
+        """A program indításakor: a letöltési sor mentésének bekapcsolása és az előző alkalom letöltéseinek
+        visszatöltése (a várakozók csak a felhasználó jóváhagyására indulnak)."""
+        from .queue import queue_path
+        self.manager.queue_file = queue_path()
+        waiting = self.manager.restore_queue()
+        self.queue.show_restored(waiting)
+
+    def _fit_to_screen(self, center: bool = False) -> None:
+        """Nagyított felületnél vagy kis képernyőn az ablak ne lógjon ki a képernyőről."""
+        # Több monitornál a visszaállított hely szerinti képernyő számít (megjelenítés előtt a screen() még a fő).
+        screen = (None if center else QGuiApplication.screenAt(self.frameGeometry().center())) \
+            or self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()
+        # A keret mérete megjelenítés előtt nem ismert; Windows 11-en 100%-nál kb. 16 × 39 pont.
+        border, title_bar = 16, 40
+        self.setMinimumSize(min(1000, area.width() - border), min(660, max(200, area.height() - title_bar)))
+        if self.isMaximized():
+            return
+        width = min(self.width(), area.width() - border)
+        height = min(self.height(), max(200, area.height() - title_bar))
+        if (width, height) != (self.width(), self.height()):
+            self.resize(width, height)
+        if center:
+            self.move(area.x() + (area.width() - width) // 2, area.y() + max(0, (area.height() - title_bar - height) // 2))
+        else:
+            self.move(max(area.left(), min(self.x(), area.right() + 1 - border - width)),
+                      max(area.top(), min(self.y(), area.bottom() + 1 - title_bar - height)))
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self.manager.running():

@@ -1,5 +1,24 @@
 # Változásnapló
 
+## 0.4.0 – 2026-12-22
+
+- **Állítható méret (betűk és gombok).** A Beállításokban a *Méret (betűk és gombok)* választóval
+  100–200% között nagyítható az egész felület: a betűk, a gombok, a jelölőnégyzetek és az ikonok
+  együtt nőnek, éles rajzolással. Csak a képernyőn elférő méret választható; a váltás a program
+  újraindítása után lép életbe (a program felajánlja). Nagyításnál és kis képernyőn az ablak nem
+  lóg ki a képernyőről, a kezdőoldal görgethető.
+- **Megmarad a letöltési sor kilépéskor.** A várakozó, a futó és a sikertelen letöltések a
+  `data\queue.json` fájlba mentődnek. A következő indításkor a Letöltések panel tetején a
+  *Félbemaradt letöltések* sáv megkérdezi: **Folytatás** vagy **Elvetés**. A félig letöltött fájl
+  megmarad, így a letöltés lehetőség szerint onnan folytatódik, ahol abbamaradt.
+- Kilépéskor a futó letöltés leállítása nem vár feleslegesen (eddig akár 8 másodpercig tartott).
+- **Kiadási csomag:** a ZIP-fájl szabványos `/` útvonalakkal készül Windows PowerShell 5.1 alatt
+  is (eddig ott `\` került bele, amit nem minden kicsomagoló ért); a build ezt ellenőrzi is. A
+  csomagban a kiadáskor legfrissebb yt-dlp, FFmpeg és Deno van (pontos verziók: `VERSIONS.txt`).
+- Élő teszt: az új FFmpeg a német nyelvet `ger` kóddal írja az MKV-fájlba (korábban `deu`); a
+  kettő ugyanazt jelenti, a teszt mindkettőt elfogadja. A megszakítás ellenőrzése külön mappában
+  fut, így egy korábbi sikertelen lépés nem zavarja.
+
 ## 0.3.1 – 2026-11-09
 
 - **Részlet letöltésekor megmaradnak a WebVTT-feliratok stílusai.** A vágás eddig elhagyta a

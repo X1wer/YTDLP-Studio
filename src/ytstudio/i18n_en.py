@@ -598,4 +598,28 @@ CATALOG = {
     "A nyelv a program újraindítása után változik.": "The language changes after restarting the app.",
     "A nyelv a program újraindítása után változik. Újraindítod most?":
         "The language changes after restarting the app. Restart now?",
+    # 0.4.0 – állítható méret
+    "Méret": "Size",
+    "Méret (betűk és gombok)": "Size (text and buttons)",
+    "{percent}% (normál)": "{percent}% (normal)",
+    "A betűk, a gombok és az ikonok együtt lesznek nagyobbak. A program újraindítása után változik. Csak a "
+    "képernyőn elférő méretek választhatók.":
+        "Text, buttons and icons get bigger together. Takes effect after restarting the app. Only sizes that "
+        "fit on the screen can be chosen.",
+    "Az új méret a program újraindítása után lép életbe. Újraindítod most?":
+        "The new size takes effect after restarting the app. Restart now?",
+    "A változások a program újraindítása után lépnek életbe. Újraindítod most?":
+        "The changes take effect after restarting the app. Restart now?",
+    # 0.4.0 – a letöltési sor megőrzése
+    "Félbemaradt letöltések": "Unfinished downloads",
+    "A legutóbbi alkalomról {n} letöltés maradt a sorban. Folytatod őket?":
+        "{n} download(s) were left in the queue last time. Continue them?",
+    "Folytatás": "Continue",
+    "Elvetés": "Discard",
+    "az előző alkalomról maradt": "left over from last time",
+    "Visszatöltve az előző alkalomról: {n} letöltés.": "Restored from last time: {n} download(s).",
+    "A letöltési sort nem sikerült menteni: {error}": "Could not save the download queue: {error}",
+    "A mentett letöltési sor nem olvasható, kimarad: {error}": "The saved download queue cannot be read, skipped: {error}",
+    "Egy mentett letöltés hibás, kimarad: {error}": "A saved download is invalid, skipped: {error}",
+    "Hibás letöltési adat.": "Invalid download data.",
 }

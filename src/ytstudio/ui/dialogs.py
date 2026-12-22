@@ -18,7 +18,7 @@ from .logbus import bus, log
 from .widgets import Card, ChoiceBox, Spinner, button, label, hline
 from .. import APP_NAME, APP_REPO, __version__
 from ..langs import NAMES, language_name
-from ..settings import COOKIE_BROWSERS, Settings, bin_dir, data_dir
+from ..settings import COOKIE_BROWSERS, UI_SCALES, Settings, bin_dir, data_dir
 from .. import updater
 from ..engine import tool_version
 
@@ -39,6 +39,20 @@ class _Dialog(QDialog):
     def showEvent(self, event) -> None:  # noqa: N802
         theme.set_dark_title_bar(self, theme.manager.dark)
         super().showEvent(event)
+
+
+def scale_choices(current: int, screen) -> list[tuple[str, str]]:
+    """A felület méretei; a képernyőn el nem férő nagyítás nem választható (a mostani mindig marad)."""
+    from .app import ui_scale_fits
+    area = screen.availableGeometry() if screen is not None else None
+    choices = []
+    for percent in UI_SCALES:
+        if percent != current and percent != 100 and area is not None \
+                and not ui_scale_fits(percent, area.width(), area.height()):
+            continue
+        text = tr("{percent}% (normál)").format(percent=percent) if percent == 100 else f"{percent}%"
+        choices.append((str(percent), text))
+    return choices
 
 
 def lang_choices() -> list[tuple[str, str]]:
@@ -75,6 +89,12 @@ class SettingsDialog(_Dialog):
         self.language_box.set_value(settings.language)
         self.language_box.setToolTip(tr("A nyelv a program újraindítása után változik."))
         form.addRow("Nyelv / Language", self.language_box)
+
+        self.scale_box = ChoiceBox(scale_choices(settings.ui_scale, self.screen() or QGuiApplication.primaryScreen()))
+        self.scale_box.set_value(str(settings.ui_scale))
+        self.scale_box.setToolTip(tr("A betűk, a gombok és az ikonok együtt lesznek nagyobbak. A program "
+                                     "újraindítása után változik. Csak a képernyőn elférő méretek választhatók."))
+        form.addRow(tr("Méret (betűk és gombok)"), self.scale_box)
 
         self.subs = QLineEdit(", ".join(settings.preferred_sub_langs))
         self.subs.setPlaceholderText("pl. hu, en")
@@ -143,6 +163,9 @@ class SettingsDialog(_Dialog):
         s.theme = self.theme_box.value()
         self.language_changed = s.language != self.language_box.value()
         s.language = self.language_box.value()
+        scale = int(self.scale_box.value() or s.ui_scale)
+        self.scale_changed = scale != s.ui_scale
+        s.ui_scale = scale
         s.preferred_sub_langs = langs[:10]
         s.preferred_audio_lang = self.audio_lang.value()
         s.remember_languages = self.remember.isChecked()

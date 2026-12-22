@@ -24,6 +24,8 @@ CUT_METHODS = ("sections", "full")
 COOKIE_BROWSERS = ("", "firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium")
 YTDLP_CHANNELS = ("stable", "nightly")
 LANGUAGES = ("auto", "hu", "en")
+# A teljes felület (betűk, gombok, ikonok) nagyítása százalékban, a Windows saját nagyításán felül.
+UI_SCALES = (100, 125, 150, 175, 200)
 
 
 def app_dir() -> Path:
@@ -107,6 +109,7 @@ class Settings:
     destination: str = field(default_factory=default_download_dir)
     theme: str = "system"
     language: str = "auto"         # auto = a Windows nyelve szerint
+    ui_scale: int = 100            # a felület mérete százalékban (UI_SCALES), újraindítás után érvényes
     mode: str = "video"
     container: str = "mp4"
     quality: str = "best"           # "best" vagy pl. "1080"
@@ -167,6 +170,8 @@ class Settings:
                 if allowed is None or value in allowed:
                     setattr(result, f.name, value)
         result.max_parallel = min(3, max(1, result.max_parallel))
+        if result.ui_scale not in UI_SCALES:
+            result.ui_scale = 100
         if result.quality != "best" and not result.quality.isdigit():
             result.quality = "best"
         return result
